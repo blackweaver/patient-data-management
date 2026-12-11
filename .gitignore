@@ -11,6 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
@@ -29,4 +32,6 @@ GOAL.md
 PLANNING.md
 tickets
 .ai-private
+.agents
+AGENTS.md
 
