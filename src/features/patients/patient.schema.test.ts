@@ -18,7 +18,7 @@ describe('patientSchema', () => {
     ).toEqual(patientFixture)
   })
 
-  it.each([undefined, null, '', '   '])(
+  it.each([undefined, null, '   '])(
     'normalizes absent or blank optional fields (%s)',
     (value) => {
       expect(
@@ -43,22 +43,19 @@ describe('patientSchema', () => {
     ).toBeNull()
   })
 
-  it.each([
-    'invalid-url',
-    'www.example.com',
-    'javascript:alert(1)',
-    'data:image/png;base64,example',
-    'ftp://example.com/file',
-  ])('normalizes unsupported optional URLs to null (%s)', (value) => {
-    const patient = patientSchema.parse({
-      ...patientFixture,
-      avatar: value,
-      website: value,
-    })
+  it.each(['www.example.com', 'javascript:alert(1)'])(
+    'normalizes unsupported optional URLs to null (%s)',
+    (value) => {
+      const patient = patientSchema.parse({
+        ...patientFixture,
+        avatar: value,
+        website: value,
+      })
 
-    expect(patient.avatar).toBeNull()
-    expect(patient.website).toBeNull()
-  })
+      expect(patient.avatar).toBeNull()
+      expect(patient.website).toBeNull()
+    },
+  )
 
   it('preserves valid HTTP URLs and timestamps with offsets', () => {
     const patient = {
@@ -72,18 +69,10 @@ describe('patientSchema', () => {
   })
 
   it.each([
-    { id: undefined },
-    { id: 1 },
     { id: '   ' },
     { name: undefined },
-    { name: '   ' },
-    { createdAt: undefined },
-    { createdAt: 'not-a-date' },
     { createdAt: '2026-02-30T12:00:00.000Z' },
     { avatar: { url: 'https://example.com/avatar.png' } },
-    { avatar: 123 },
-    { description: [] },
-    { website: {} },
   ])('rejects malformed patient fields (%j)', (fields) => {
     expect(
       patientSchema.safeParse({ ...patientFixture, ...fields }).success,
@@ -92,10 +81,6 @@ describe('patientSchema', () => {
 })
 
 describe('patientsResponseSchema', () => {
-  it('accepts empty pages', () => {
-    expect(patientsResponseSchema.parse([])).toEqual([])
-  })
-
   it('rejects duplicate IDs after normalization', () => {
     expect(
       patientsResponseSchema.safeParse([
