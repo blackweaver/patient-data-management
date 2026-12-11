@@ -6,7 +6,8 @@
   --color-primary: #1d4ed8;
   --color-danger: #b91c1c;
   --color-border: #cbd5e1;
-  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-size-body: 1rem;
   --font-size-title: clamp(1.75rem, 4vw, 2.5rem);
   --line-height-body: 1.5;
