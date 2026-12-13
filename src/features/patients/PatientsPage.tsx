@@ -1,3 +1,4 @@
+import { Button } from '../../components/Button'
 import {
   Brand,
   BrandMark,
@@ -7,43 +8,22 @@ import {
   HeaderContent,
   Page,
   PageIntro,
-  PreviewAvatar,
-  PreviewCard,
-  PreviewDescription,
-  PreviewGrid,
-  PreviewLabel,
-  PreviewName,
-  PreviewNotice,
+  PatientDescription,
+  PatientList,
+  PatientListItem,
+  PatientName,
+  QueryState,
   RecordCount,
   SkipLink,
   Subtitle,
   Title,
 } from './PatientsPage.styles'
-
-// Temporary, fictional content for reviewing the layout before PDM-04.
-const previewPatients = [
-  {
-    id: 'preview-01',
-    initials: '01',
-    name: 'Example patient 01',
-    description: 'A short patient summary, with the essentials at a glance.',
-  },
-  {
-    id: 'preview-02',
-    initials: '02',
-    name: 'Example patient 02',
-    description:
-      'A longer summary to show how additional information fits naturally within the patient directory.',
-  },
-  {
-    id: 'preview-03',
-    initials: '03',
-    name: 'Example patient 03 with a longer display name',
-    description: 'Patient details will appear here.',
-  },
-]
+import { usePatientsQuery } from './usePatientsQuery'
 
 export const PatientsPage = () => {
+  const { data, isPending, isError, isFetching, refetch } = usePatientsQuery()
+  const patients = data?.pages.flat() ?? []
+
   return (
     <>
       <SkipLink href="#patient-directory">Skip to patient directory</SkipLink>
@@ -53,7 +33,6 @@ export const PatientsPage = () => {
             <BrandMark aria-hidden="true">+</BrandMark>
             Patient management
           </Brand>
-          <PreviewLabel>Sample data</PreviewLabel>
         </HeaderContent>
       </Header>
       <Page>
@@ -66,29 +45,54 @@ export const PatientsPage = () => {
         <Directory
           id="patient-directory"
           aria-labelledby="directory-title"
-          aria-describedby="preview-notice"
           tabIndex={-1}
         >
           <DirectoryHeading>
             <h2 id="directory-title">Patient directory</h2>
-            <RecordCount>{previewPatients.length} example records</RecordCount>
+            {data && (
+              <RecordCount>
+                {patients.length}{' '}
+                {patients.length === 1 ? 'patient' : 'patients'} loaded
+              </RecordCount>
+            )}
           </DirectoryHeading>
-          <PreviewNotice id="preview-notice">
-            You’re viewing fictional sample records for illustration only.
-          </PreviewNotice>
-          <PreviewGrid aria-label="Example patients">
-            {previewPatients.map((patient) => (
-              <PreviewCard key={patient.id}>
-                <PreviewAvatar aria-hidden="true">
-                  {patient.initials}
-                </PreviewAvatar>
-                <div>
-                  <PreviewName>{patient.name}</PreviewName>
-                  <PreviewDescription>{patient.description}</PreviewDescription>
-                </div>
-              </PreviewCard>
-            ))}
-          </PreviewGrid>
+          {isPending && (
+            <QueryState role="status">
+              <h3>Loading patients…</h3>
+              <p>Please wait while we retrieve the patient directory.</p>
+            </QueryState>
+          )}
+          {isError && (
+            <QueryState>
+              <div role="alert">
+                <h3>Unable to load patients</h3>
+                <p>
+                  We couldn’t retrieve the patient directory. Please try again.
+                </p>
+              </div>
+              <Button disabled={isFetching} onClick={() => void refetch()}>
+                {isFetching ? 'Retrying…' : 'Try again'}
+              </Button>
+            </QueryState>
+          )}
+          {data && patients.length === 0 && !isError && (
+            <QueryState role="status">
+              <h3>No patients yet</h3>
+              <p>The patient directory is currently empty.</p>
+            </QueryState>
+          )}
+          {patients.length > 0 && (
+            <PatientList aria-label="Patients">
+              {patients.map((patient) => (
+                <PatientListItem key={patient.id}>
+                  <PatientName>{patient.name}</PatientName>
+                  <PatientDescription>
+                    {patient.description || 'No description available.'}
+                  </PatientDescription>
+                </PatientListItem>
+              ))}
+            </PatientList>
+          )}
         </Directory>
       </Page>
     </>
