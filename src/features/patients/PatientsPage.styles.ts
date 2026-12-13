@@ -159,3 +159,33 @@ export const PatientList = styled.ul`
     min-width: 0;
   }
 `
+
+export const Pagination = styled.div`
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  color: var(--color-text-muted);
+  text-align: center;
+  overflow-anchor: none;
+
+  p:empty {
+    position: absolute;
+  }
+
+  /* Keep the end-state button visible until focus moves away. */
+  .pagination-complete:not(:focus) {
+    display: none;
+  }
+
+  [role='alert'] {
+    color: var(--color-danger);
+  }
+
+  button[aria-disabled='true'] {
+    color: var(--color-disabled-text);
+    background: var(--color-disabled-bg);
+    border-color: var(--color-border);
+    cursor: not-allowed;
+  }
+`
