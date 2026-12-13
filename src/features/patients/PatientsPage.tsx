@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
+import brandLogo from '../../assets/patient-management-logo.webp'
 import { Button } from '../../components/Button'
 import { PatientCard } from './PatientCard'
 import { PatientCardSkeleton } from './PatientCardSkeleton'
 import { PatientDialog } from './PatientDialog'
+import type { PatientFormValues } from './patient.schema'
 import {
   Brand,
   BrandMark,
+  ButtonNewPatient,
   Directory,
   DirectoryHeading,
   Header,
@@ -22,19 +25,44 @@ import {
 import { mergePatients, usePatientsStore } from './patients.store'
 import { usePatientsQuery } from './usePatientsQuery'
 
+type PatientDialogSelection =
+  { mode: 'create' } | { mode: 'record' | 'edit'; patientId: string }
+
 export const PatientsPage = () => {
   const { data, isPending, isError, isFetching, refetch } = usePatientsQuery()
   const additions = usePatientsStore((state) => state.additions)
   const edits = usePatientsStore((state) => state.edits)
+  const addPatient = usePatientsStore((state) => state.addPatient)
+  const editPatient = usePatientsStore((state) => state.editPatient)
   const patients = mergePatients(data?.pages.flat() ?? [], additions, edits)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const recordTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const [selection, setSelection] = useState<PatientDialogSelection | null>(
+    null,
+  )
+  const dialogTriggerRef = useRef<HTMLButtonElement | null>(null)
   const directoryRef = useRef<HTMLElement | null>(null)
+  const selectedId =
+    selection && 'patientId' in selection ? selection.patientId : null
   const selectedPatient = patients.find((patient) => patient.id === selectedId)
 
-  // Invalidate a missing selection before a later response can restore it.
-  if (data && selectedId !== null && !selectedPatient) {
-    setSelectedId(null)
+  // A missing record should stay closed if it returns. An editor keeps its draft.
+  if (data && selection?.mode === 'record' && !selectedPatient) {
+    setSelection(null)
+  }
+
+  const savePatient = (
+    values: PatientFormValues,
+    changes?: Partial<PatientFormValues>,
+  ) => {
+    if (selection?.mode === 'create') {
+      addPatient(values)
+    } else if (selection?.mode === 'edit' && selectedPatient && changes) {
+      if (Object.keys(changes).length > 0) {
+        editPatient(selectedPatient.id, { ...selectedPatient, ...changes })
+      }
+    } else {
+      return
+    }
+    setSelection(null)
   }
 
   return (
@@ -43,8 +71,12 @@ export const PatientsPage = () => {
       <Header>
         <HeaderContent>
           <Brand>
-            <BrandMark aria-hidden="true">+</BrandMark>
-            Patient management
+            <BrandMark
+              alt="Patient management"
+              src={brandLogo}
+              width={600}
+              height={201}
+            />
           </Brand>
         </HeaderContent>
       </Header>
@@ -54,6 +86,15 @@ export const PatientsPage = () => {
           <Subtitle>
             A little clarity. A better overview of every patient.
           </Subtitle>
+          <ButtonNewPatient
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              dialogTriggerRef.current = event.currentTarget
+              setSelection({ mode: 'create' })
+            }}
+          >
+            New patient
+          </ButtonNewPatient>
         </PageIntro>
         <Directory
           ref={directoryRef}
@@ -111,8 +152,8 @@ export const PatientsPage = () => {
                   <PatientCard
                     patient={patient}
                     onOpenRecord={(event) => {
-                      recordTriggerRef.current = event.currentTarget
-                      setSelectedId(patient.id)
+                      dialogTriggerRef.current = event.currentTarget
+                      setSelection({ mode: 'record', patientId: patient.id })
                     }}
                   />
                 </li>
@@ -122,9 +163,13 @@ export const PatientsPage = () => {
         </Directory>
       </Page>
       <PatientDialog
+        mode={selection?.mode}
         patient={selectedPatient}
-        onClose={() => setSelectedId(null)}
-        returnFocusRef={recordTriggerRef}
+        patientId={selectedId}
+        onEdit={(patientId) => setSelection({ mode: 'edit', patientId })}
+        onSave={savePatient}
+        onClose={() => setSelection(null)}
+        returnFocusRef={dialogTriggerRef}
         fallbackFocusRef={directoryRef}
       />
     </>

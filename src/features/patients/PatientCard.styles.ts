@@ -59,10 +59,17 @@ export const PatientId = styled.p`
 export const Description = styled.p`
   color: var(--color-text-muted);
   white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `
 
 export const ButtonContainer = styled.div`
   display: flex;
   width: 100%;
-  justify-content: space-around;
+  gap: var(--space-4);
+  justify-content: center;
 `
