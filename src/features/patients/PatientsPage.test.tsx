@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PatientsPage } from './PatientsPage'
 import { patientFixture } from './patients.fixtures'
+import { usePatientsStore } from './patients.store'
 
 const fetchMock = vi.fn<typeof fetch>()
 let queryClient: QueryClient
@@ -19,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   queryClient.clear()
+  usePatientsStore.setState(usePatientsStore.getInitialState(), true)
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -81,6 +83,49 @@ describe('PatientsPage query integration', () => {
       screen.queryByRole('list', { name: 'Patients' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows local additions first and keeps edits visible after a remote refresh', async () => {
+    const localValues = {
+      name: 'Local patient',
+      description: '',
+      avatar: null,
+      website: null,
+    }
+    fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+    renderPage()
+    await screen.findByRole('article', { name: patientFixture.name })
+
+    const { addPatient, editPatient } = usePatientsStore.getState()
+    act(() => {
+      addPatient(localValues)
+      editPatient(patientFixture.id, {
+        ...localValues,
+        name: 'Locally edited patient',
+      })
+    })
+    const list = screen.getByRole('list', { name: 'Patients' })
+    expect(within(list).getAllByRole('article')[1]).toHaveAccessibleName(
+      'Locally edited patient',
+    )
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json([
+        { ...patientFixture, name: 'Refreshed remote patient' },
+        { ...patientFixture, id: 'remote-002', name: 'Another remote patient' },
+      ]),
+    )
+    await act(async () => {
+      await queryClient.refetchQueries()
+    })
+    await within(list).findByRole('article', { name: 'Another remote patient' })
+
+    const cards = within(list).getAllByRole('article')
+    expect(cards).toHaveLength(3)
+    expect(cards[0]).toHaveAccessibleName('Local patient')
+    expect(cards[1]).toHaveAccessibleName('Locally edited patient')
+    expect(screen.getByText('3 patients loaded')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('expands only the chosen patient and preserves that selection when records reorder', async () => {

@@ -19,11 +19,14 @@ import {
   Subtitle,
   Title,
 } from './PatientsPage.styles'
+import { mergePatients, usePatientsStore } from './patients.store'
 import { usePatientsQuery } from './usePatientsQuery'
 
 export const PatientsPage = () => {
   const { data, isPending, isError, isFetching, refetch } = usePatientsQuery()
-  const patients = data?.pages.flat() ?? []
+  const additions = usePatientsStore((state) => state.additions)
+  const edits = usePatientsStore((state) => state.edits)
+  const patients = mergePatients(data?.pages.flat() ?? [], additions, edits)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const recordTriggerRef = useRef<HTMLButtonElement | null>(null)
   const directoryRef = useRef<HTMLElement | null>(null)
@@ -60,7 +63,7 @@ export const PatientsPage = () => {
         >
           <DirectoryHeading>
             <h2 id="directory-title">Patient directory</h2>
-            {data && (
+            {(data || patients.length > 0) && (
               <RecordCount>
                 {patients.length}{' '}
                 {patients.length === 1 ? 'patient' : 'patients'} loaded
