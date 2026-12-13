@@ -1,7 +1,6 @@
 import styled from 'styled-components'
 
-// At 48rem, the page gains more breathing room. The grid sizes itself to
-// available space, including narrow viewports and browser zoom.
+// At 48rem, the page gains more breathing room.
 export const SkipLink = styled.a`
   position: absolute;
   z-index: 1;
@@ -57,15 +56,6 @@ export const BrandMark = styled.span`
   line-height: var(--control-min-height);
 `
 
-export const PreviewLabel = styled.span`
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-medium);
-`
-
 export const Page = styled.main`
   max-width: var(--layout-max-width);
   margin-inline: auto;
@@ -115,57 +105,49 @@ export const RecordCount = styled.p`
   font-size: var(--font-size-small);
 `
 
-export const PreviewNotice = styled.p`
+export const QueryState = styled.div`
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-6);
   margin-bottom: var(--space-6);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+
+  h3 {
+    margin-bottom: var(--space-2);
+    font-size: var(--font-size-heading);
+  }
+
+  p {
+    color: var(--color-text-muted);
+  }
 `
 
-export const PreviewGrid = styled.ul`
+export const PatientList = styled.ul`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--space-6);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 `
 
-export const PreviewCard = styled.li`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-6);
+export const PatientListItem = styled.li`
   min-width: 0;
   padding: var(--space-6);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-
-  > div {
-    min-width: 0;
-  }
 `
 
-export const PreviewAvatar = styled.span`
-  display: grid;
-  place-items: center;
-  width: var(--avatar-size);
-  height: var(--avatar-size);
-  border-radius: var(--radius-pill);
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-semibold);
-`
-
-export const PreviewName = styled.h3`
+export const PatientName = styled.h3`
   margin-bottom: var(--space-3);
   font-size: var(--font-size-heading);
   font-weight: var(--font-weight-semibold);
 `
 
-export const PreviewDescription = styled.p`
+export const PatientDescription = styled.p`
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 `
