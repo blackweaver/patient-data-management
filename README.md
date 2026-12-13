@@ -1,15 +1,15 @@
 # Frontend - Patient Data Management
 
-Aplicación para consultar un directorio de pacientes, abrir sus fichas y crear o editar registros de forma local.
+An application for browsing a patient directory, viewing patient records, and creating or editing records locally.
 
 Brief: https://lightit.slite.page/p/SUFexZWW9Y_Dkz/Frontend-Patient-Data-Management
-Sitio desplegado en producción: https://light-it.netlify.app/
+Production site: https://light-it.netlify.app/
 
-## Instalación y ejecución
+## Installation and usage
 
-Se recomienda Node.js 24 LTS (24.21.0) y npm 12.2.0, las versiones con las que se verificó la entrega.
+Node.js 24 LTS (24.21.0) and npm 12.2.0 are recommended, as these are the versions used to verify the delivery.
 
-Desde la raíz del proyecto extraído, ejecuta estos comandos y abre `http://localhost:5173` o la URL que indique Vite.
+From the root of the extracted project, run these commands and open `http://localhost:5173` or the URL shown by Vite.
 
 ```bash
 npm ci
@@ -17,7 +17,7 @@ cp .env.example .env
 npm run dev
 ```
 
-## Verificación
+## Verification
 
 ```bash
 npm run lint
@@ -26,43 +26,43 @@ npm run test -- --run
 npm run build
 ```
 
-Las pruebas simulan la API y cubren los flujos principales del directorio. El build comprueba los tipos y genera `dist/`. Ejecuta `npm run preview` después del build para revisar la versión de producción en local.
+The tests mock the API and cover the directory's main flows. The build checks types and generates `dist/`. Run `npm run preview` after building to review the production version locally.
 
-## Decisiones
+## Design decisions
 
-### ¿Por qué tanto código, libreías, tests, estructuras, etc?
+### Why this much code, libraries, testing, and structure?
 
-Si bien es un challenge sencillo que pudo resolverse con menor desarrollo: es decir, un simple fetch validación de errores y guardado de datos en una variable de estado que luego intera un map en el DOM; este procedimiento no se asemega al de un proyecto de gran escala. En tanto los requerimientos crecen, es necesario otro tipo de approach. De ahí la necesidad de separar el estado de la aplicación del estado de las respuestas de la API, utilizar una herramienta sofisticada para el formulario, persistir los datos en el navegador, validar el contenido de respuesta, organización de estilos, tests y todas aquellas herramientas que mejoran la calidad y desarrollo.
+Although this is a simple challenge that could have been solved with less code—fetching data, handling errors, storing the results in state, and rendering them with `map`—that approach does not reflect how a large-scale project is built. As requirements grow, a different approach becomes necessary. This is why the project separates application state from API response state, uses a dedicated form library, persists data in the browser, validates response data, organizes styles, and includes tests and other tools that improve code quality and development.
 
-- **Organización.** `src/app/` compone la aplicación y sus proveedores. `src/features/patients/` reúne el directorio, el formulario y el acceso a datos. `src/components/` contiene controles reutilizables y `src/styles/` define los tokens compartidos.
-- **Consulta y paginación.** TanStack Query consulta la API por `GET` en páginas de 12. El scroll progresivo y **Load more** solicitan el siguiente lote hasta recibir una página con menos de 12 registros. **Try again** reintenta la carga del directorio y **Retry loading more** reintenta solo la página fallida, conservando las tarjetas visibles.
-- **Persistencia local.** Zustand guarda únicamente las altas y los campos editados en `localStorage`. Las altas aparecen primero y las ediciones se aplican por ID a los datos que devuelve la API. Los cambios sobreviven a la recarga en el mismo navegador y origen. Si falla el guardado, la interfaz avisa y los cambios quedan en memoria.
-- **Restablecimiento.** Pulsa **Reset local changes** y confirma para eliminar las altas y ediciones locales y recuperar la vista del directorio remoto.
+- **Organization.** `src/app/` composes the application and its providers. `src/features/patients/` brings together the directory, form, and data access. `src/components/` contains reusable controls, and `src/styles/` defines shared tokens.
+- **Queries and pagination.** TanStack Query fetches data from the API using `GET` in pages of 12. Infinite scrolling and **Load more** request the next batch until a page contains fewer than 12 records. **Try again** retries loading the directory, while **Retry loading more** retries only the failed page, keeping the existing cards visible.
+- **Local persistence.** Zustand stores only additions and edited fields in `localStorage`. Additions appear first, and edits are applied by ID to the data returned by the API. Changes survive reloads in the same browser and origin. If saving fails, the interface displays a warning, and changes remain in memory.
+- **Resetting changes.** Click **Reset local changes** and confirm to remove local additions and edits and restore the remote directory view.
 
-## Stack tecnológico
+## Technology stack
 
-Herramientas instaladas y su finalidad en el proyecto. Las integraciones se completan progresivamente según los tickets; las ventajas indicadas responden al alcance de esta SPA.
+Installed tools and their purpose in the project. Integrations are completed progressively through the tickets; the benefits described reflect the scope of this single-page application (SPA).
 
-### Librerías de Aplicación
+### Application libraries
 
-- **[React + React DOM](https://react.dev/learn/thinking-in-react):** interfaz declarativa con componentes reutilizables; facilita coordinar tarjetas, formularios y modales frente a manipular el DOM manualmente.
-- **[TypeScript](https://www.typescriptlang.org/docs/handbook/intro.html):** tipos y contratos comprobados durante el desarrollo; detecta incompatibilidades antes de ejecutar, frente a JavaScript sin tipado estático.
-- **[Vite + plugin de React](https://vite.dev/guide/):** servidor de desarrollo con actualización inmediata y build de producción; permite preparar esta SPA sin incorporar la estructura de un framework completo como Next.js.
-- **[Styled Components](https://styled-components.com/docs/basics):** estilos por componente, combinados con variables CSS; evita colisiones de nombres frente a CSS global y facilita un diseño propio.
-- **[Zustand + persist](https://zustand.docs.pmnd.rs/reference/middlewares/persist):** estado compartido y persistencia local de altas y ediciones; concentra los cambios en un store pequeño y evita coordinar manualmente contexto y almacenamiento.
-- **[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview):** consultas, caché, errores y reintentos; evita implementar y sincronizar estos mecanismos manualmente con `fetch` y efectos. Zustand se encarga del estado del cliente (UI e interacciones locales) y TanStack Query maneja el estado del servidor (datos que vienen de una API).
-- **[React Hook Form](https://react-hook-form.com/get-started) + [resolvers](https://github.com/react-hook-form/resolvers):** valores, errores y envío de formularios integrados con Zod; reduce la gestión manual de cada campo con `useState`.
-- **[Zod](https://zod.dev/):** valida y normaliza datos en ejecución e infiere sus tipos; comprueba respuestas reales de la API, algo que una `interface` de TypeScript por sí sola no hace.
-- **[Radix Dialog](https://www.radix-ui.com/primitives/docs/overview/introduction):** primitivas para modales con gestión de foco y teclado; permite conservar el diseño propio frente a bibliotecas con una apariencia predefinida.
+- **[React + React DOM](https://react.dev/learn/thinking-in-react):** a declarative interface with reusable components; makes it easier to coordinate cards, forms, and modals than manipulating the DOM manually.
+- **[TypeScript](https://www.typescriptlang.org/docs/handbook/intro.html):** types and contracts checked during development; detects incompatibilities before execution, unlike JavaScript without static typing.
+- **[Vite + React plugin](https://vite.dev/guide/):** a development server with instant updates and a production build; supports this SPA without introducing the structure of a full framework such as Next.js.
+- **[Styled Components](https://styled-components.com/docs/basics):** component-specific styles combined with CSS variables; avoids naming collisions associated with global CSS and supports a custom design.
+- **[Zustand + persist](https://zustand.docs.pmnd.rs/reference/middlewares/persist):** shared state and local persistence for additions and edits; keeps changes in a small store and avoids manually coordinating context and storage.
+- **[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview):** queries, caching, errors, and retries; avoids manually implementing and synchronizing these mechanisms with `fetch` and effects. Zustand handles client state (UI and local interactions), while TanStack Query handles server state (data from an API).
+- **[React Hook Form](https://react-hook-form.com/get-started) + [resolvers](https://github.com/react-hook-form/resolvers):** form values, errors, and submission integrated with Zod; reduces manual management of individual fields with `useState`.
+- **[Zod](https://zod.dev/):** validates and normalizes data at runtime and infers its types; checks actual API responses, which a TypeScript `interface` alone cannot do.
+- **[Radix Dialog](https://www.radix-ui.com/primitives/docs/overview/introduction):** modal primitives with focus management and keyboard support; preserves a custom design rather than imposing the predefined appearance of a UI library.
 
-### Librerías de Calidad y Desarrollo
+### Quality and development libraries
 
-- **[ESLint](https://eslint.org/docs/latest/use/core-concepts/) + TypeScript ESLint + plugins de React Hooks y React Refresh:** detectan problemas de código y usos incorrectos de hooks; complementan las comprobaciones de tipos y formato.
-- **[Prettier](https://prettier.io/docs/comparison) + eslint-config-prettier:** formato automático y consistente; evita correcciones de estilo manuales y conflictos con reglas de formato de ESLint.
-- **[Vitest](https://vitest.dev/guide/):** pruebas, mocks y modo watch integrados con Vite; permite compartir configuración y transformación de módulos frente a mantener otro runner por separado.
-- **[Testing Library](https://testing-library.com/docs/guiding-principles/) + user-event + jest-dom:** pruebas de componentes mediante interacciones y aserciones del DOM; favorecen verificar comportamiento visible frente a detalles internos de React. Vitest es el motor y el árbitro, Testing Library es el usuario virtual.
-- **[jsdom](https://vitest.dev/guide/environment.html):** DOM simulado para ejecutar pruebas de componentes en Node.js sin iniciar un navegador real; la revisión visual se realiza aparte.
-- **[Vite DevTools](https://devtools.vite.dev/vite/):** inspección de plugins y transformación de módulos; aporta visibilidad del proceso de desarrollo más allá de los mensajes de consola.
+- **[ESLint](https://eslint.org/docs/latest/use/core-concepts/) + TypeScript ESLint + React Hooks and React Refresh plugins:** detect code issues and incorrect hook usage; complement type checking and formatting checks.
+- **[Prettier](https://prettier.io/docs/comparison) + eslint-config-prettier:** automatic, consistent formatting; avoids manual style corrections and conflicts with ESLint formatting rules.
+- **[Vitest](https://vitest.dev/guide/):** tests, mocks, and watch mode integrated with Vite; shares configuration and module transformation instead of maintaining a separate test runner setup.
+- **[Testing Library](https://testing-library.com/docs/guiding-principles/) + user-event + jest-dom:** component tests through interactions and DOM assertions; favor checking visible behavior over React internals. Vitest is the engine and referee; Testing Library is the virtual user.
+- **[jsdom](https://vitest.dev/guide/environment.html):** a simulated DOM for running component tests in Node.js without launching a real browser; visual review is performed separately.
+- **[Vite DevTools](https://devtools.vite.dev/vite/):** inspection of plugins and module transformations; provides insight into the development process beyond console messages.
 
 ## Environment
 
