@@ -1,7 +1,13 @@
 import { PatientsPage } from '../features/patients/PatientsPage'
+import { GlobalStyle } from '../styles/GlobalStyle'
 
-function App() {
-  return <PatientsPage />
+const App = () => {
+  return (
+    <>
+      <GlobalStyle />
+      <PatientsPage />
+    </>
+  )
 }
 
 export default App
