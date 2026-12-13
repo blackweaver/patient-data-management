@@ -127,27 +127,14 @@ export const QueryState = styled.div`
 
 export const PatientList = styled.ul`
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
   gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
-`
 
-export const PatientListItem = styled.li`
-  min-width: 0;
-  padding: var(--space-6);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-`
-
-export const PatientName = styled.h3`
-  margin-bottom: var(--space-3);
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-semibold);
-`
-
-export const PatientDescription = styled.p`
-  color: var(--color-text-muted);
-  overflow-wrap: anywhere;
+  > li {
+    min-width: 0;
+  }
 `

@@ -1,4 +1,6 @@
 import { Button } from '../../components/Button'
+import { PatientCard } from './PatientCard'
+import { PatientCardSkeleton } from './PatientCardSkeleton'
 import {
   Brand,
   BrandMark,
@@ -8,10 +10,7 @@ import {
   HeaderContent,
   Page,
   PageIntro,
-  PatientDescription,
   PatientList,
-  PatientListItem,
-  PatientName,
   QueryState,
   RecordCount,
   SkipLink,
@@ -57,10 +56,19 @@ export const PatientsPage = () => {
             )}
           </DirectoryHeading>
           {isPending && (
-            <QueryState role="status">
-              <h3>Loading patients…</h3>
-              <p>Please wait while we retrieve the patient directory.</p>
-            </QueryState>
+            <>
+              <QueryState role="status">
+                <h3>Loading patients…</h3>
+                <p>Please wait while we retrieve the patient directory.</p>
+              </QueryState>
+              <PatientList aria-hidden="true">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <li key={index}>
+                    <PatientCardSkeleton />
+                  </li>
+                ))}
+              </PatientList>
+            </>
           )}
           {isError && (
             <QueryState>
@@ -84,12 +92,9 @@ export const PatientsPage = () => {
           {patients.length > 0 && (
             <PatientList aria-label="Patients">
               {patients.map((patient) => (
-                <PatientListItem key={patient.id}>
-                  <PatientName>{patient.name}</PatientName>
-                  <PatientDescription>
-                    {patient.description || 'No description available.'}
-                  </PatientDescription>
-                </PatientListItem>
+                <li key={patient.id}>
+                  <PatientCard patient={patient} />
+                </li>
               ))}
             </PatientList>
           )}

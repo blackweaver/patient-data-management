@@ -83,6 +83,53 @@ describe('PatientsPage query integration', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('expands only the chosen patient and preserves that selection when records reorder', async () => {
+    const user = userEvent.setup()
+    const secondPatient = {
+      ...patientFixture,
+      id: 'remote-002',
+      name: 'Patient 002',
+    }
+    fetchMock.mockResolvedValueOnce(
+      Response.json([patientFixture, secondPatient]),
+    )
+    renderPage()
+
+    const firstCard = await screen.findByRole('article', {
+      name: patientFixture.name,
+    })
+    const secondCard = screen.getByRole('article', { name: secondPatient.name })
+    const firstToggle = within(firstCard).getByRole('button', {
+      name: 'View more',
+    })
+    const secondToggle = within(secondCard).getByRole('button', {
+      name: 'View more',
+    })
+    expect(firstToggle.getAttribute('aria-controls')).not.toBe(
+      secondToggle.getAttribute('aria-controls'),
+    )
+
+    await user.click(firstToggle)
+    expect(firstToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(secondCard).queryByRole('link')).not.toBeInTheDocument()
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json([secondPatient, patientFixture]),
+    )
+    await queryClient.refetchQueries()
+
+    await waitFor(() => {
+      const cards = screen.getAllByRole('article')
+      expect(cards[0]).toHaveAccessibleName(secondPatient.name)
+      expect(cards[1]).toHaveAccessibleName(patientFixture.name)
+    })
+    expect(
+      within(firstCard).getByRole('button', { name: 'View less' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it.each([
     ['HTTP failure', () => new Response(null, { status: 503 })],
     ['invalid data', () => Response.json([{ ...patientFixture, name: '' }])],
