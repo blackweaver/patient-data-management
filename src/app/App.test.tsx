@@ -8,7 +8,7 @@ it('shows the patients page as the initial screen', () => {
   expect(
     within(screen.getByRole('main')).getByRole('heading', {
       level: 1,
-      name: 'Patients Pages',
+      name: 'Patients',
     }),
   ).toBeInTheDocument()
 })
