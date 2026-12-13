@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PatientCard } from './PatientCard'
 import { patientFixture } from './patients.fixtures'
 
 describe('PatientCard', () => {
   it('reveals and hides patient details with mouse, Enter, and Space', async () => {
     const user = userEvent.setup()
-    render(<PatientCard patient={patientFixture} />)
+    render(<PatientCard patient={patientFixture} onOpenRecord={vi.fn()} />)
 
     const toggle = screen.getByRole('button', { name: 'View more' })
     const detailsId = toggle.getAttribute('aria-controls')
@@ -41,6 +41,7 @@ describe('PatientCard', () => {
     const user = userEvent.setup()
     render(
       <PatientCard
+        onOpenRecord={vi.fn()}
         patient={{
           ...patientFixture,
           avatar: null,
@@ -61,13 +62,16 @@ describe('PatientCard', () => {
   })
 
   it('falls back when a photo cannot load and accepts an updated photo', () => {
-    const { rerender } = render(<PatientCard patient={patientFixture} />)
+    const { rerender } = render(
+      <PatientCard patient={patientFixture} onOpenRecord={vi.fn()} />,
+    )
     fireEvent.error(screen.getByAltText(''))
     expect(screen.queryByAltText('')).not.toBeInTheDocument()
     expect(screen.getByText('P')).toBeInTheDocument()
 
     rerender(
       <PatientCard
+        onOpenRecord={vi.fn()}
         patient={{ ...patientFixture, avatar: 'https://example.com/new.png' }}
       />,
     )
