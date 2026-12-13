@@ -11,12 +11,18 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PatientsPage } from './PatientsPage'
 import { patientFixture } from './patients.fixtures'
+import { patientChangesStorageKey } from './patients.storage'
 import { usePatientsStore } from './patients.store'
 
 const fetchMock = vi.fn<typeof fetch>()
 let queryClient: QueryClient
 
 beforeEach(() => {
+  localStorage.clear()
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: async (_name: string, commit: () => void) => commit() },
+  })
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -27,9 +33,71 @@ beforeEach(() => {
 
 afterEach(() => {
   queryClient.clear()
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(navigator, 'locks')
   usePatientsStore.setState(usePatientsStore.getInitialState(), true)
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+})
+
+describe('PatientsPage persistence integration', () => {
+  it('keeps local changes when reset is declined and restores the remote directory when confirmed', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    vi.stubGlobal('confirm', confirm)
+    const values = {
+      name: 'Local patient',
+      description: '',
+      avatar: null,
+      website: null,
+    }
+    const { addPatient, editPatient } = usePatientsStore.getState()
+    await addPatient(values)
+    await editPatient(patientFixture.id, { name: 'Edited remote patient' })
+    fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+    renderPage()
+    await screen.findByRole('article', { name: 'Edited remote patient' })
+
+    const reset = screen.getByRole('button', { name: 'Reset local changes' })
+    await user.click(reset)
+    expect(screen.getByRole('article', { name: 'Local patient' })).toBeVisible()
+    expect(
+      screen.getByRole('article', { name: 'Edited remote patient' }),
+    ).toBeVisible()
+    expect(localStorage.getItem(patientChangesStorageKey)).not.toBeNull()
+
+    await user.click(reset)
+    expect(screen.getAllByRole('article')).toEqual([
+      screen.getByRole('article', { name: patientFixture.name }),
+    ])
+    expect(localStorage.getItem(patientChangesStorageKey)).toBeNull()
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(reset).toHaveFocus()
+  })
+
+  it('shows a storage warning and lets the user save in memory when storage is blocked', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage blocked', 'SecurityError')
+    })
+    await usePatientsStore.persist.rehydrate()
+    fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+    renderPage()
+    await screen.findByRole('article', { name: patientFixture.name })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Saved local changes could not be loaded',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'New patient' }))
+    const form = screen.getByRole('dialog', { name: 'New patient' })
+    await user.type(within(form).getByLabelText('Name'), 'Local patient')
+    await user.click(within(form).getByRole('button', { name: 'Save patient' }))
+
+    expect(
+      await screen.findByRole('article', { name: 'Local patient' }),
+    ).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('only in memory')
+  })
 })
 
 const renderPage = () =>
@@ -104,12 +172,9 @@ describe('PatientsPage query integration', () => {
     await screen.findByRole('article', { name: patientFixture.name })
 
     const { addPatient, editPatient } = usePatientsStore.getState()
-    act(() => {
-      addPatient(localValues)
-      editPatient(patientFixture.id, {
-        ...localValues,
-        name: 'Locally edited patient',
-      })
+    await act(async () => {
+      await addPatient(localValues)
+      await editPatient(patientFixture.id, { name: 'Locally edited patient' })
     })
     const list = screen.getByRole('list', { name: 'Patients' })
     expect(within(list).getAllByRole('article')[1]).toHaveAccessibleName(
