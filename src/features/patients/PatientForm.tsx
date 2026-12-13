@@ -1,12 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useId } from 'react'
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
-import { Field, FieldLabel } from '../../components/Input.styles'
 import { patientFormSchema } from './patient.schema'
 import type { Patient, PatientFormValues } from './patient.schema'
-import { DescriptionInput, Form, FormActions } from './PatientForm.styles'
+import { Form } from './PatientForm.styles'
 
 type PatientFormProps = {
   patientId?: string
@@ -29,7 +28,6 @@ const PatientFormFields = ({
   onSave,
   onCancel,
 }: PatientFormProps) => {
-  const descriptionId = useId()
   const {
     register,
     handleSubmit,
@@ -64,6 +62,13 @@ const PatientFormFields = ({
     })
   })
 
+  const {
+    name: descriptionName,
+    ref: descriptionRef,
+    onChange: changeDescription,
+    onBlur: blurDescription,
+  } = register('description')
+
   return (
     <Form noValidate onSubmit={submit}>
       <Input
@@ -73,15 +78,14 @@ const PatientFormFields = ({
         {...register('name')}
         error={errors.name?.message}
       />
-      <Field>
-        <FieldLabel htmlFor={descriptionId}>Description</FieldLabel>
-        <DescriptionInput
-          as="textarea"
-          id={descriptionId}
-          rows={4}
-          {...register('description')}
-        />
-      </Field>
+      <Input
+        label="Description"
+        rows={4}
+        name={descriptionName}
+        ref={descriptionRef}
+        onChange={changeDescription}
+        onBlur={blurDescription}
+      />
       <Input
         label="Avatar URL"
         type="url"
@@ -94,14 +98,14 @@ const PatientFormFields = ({
         {...register('website')}
         error={errors.website?.message}
       />
-      <FormActions>
+      <div className="form-actions">
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={saveDisabled}>
           Save patient
         </Button>
-      </FormActions>
+      </div>
     </Form>
   )
 }

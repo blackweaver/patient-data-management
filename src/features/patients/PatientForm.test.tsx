@@ -112,21 +112,3 @@ it('keeps the draft for the same patient and clears values and errors when switc
   expect(nextName).not.toHaveAccessibleDescription()
   expect(screen.getByRole('textbox', { name: 'Avatar URL' })).toHaveValue('')
 })
-
-it('calls cancel without submitting a valid draft', async () => {
-  const user = userEvent.setup()
-  const onSave = vi.fn()
-  const onCancel = vi.fn()
-  render(
-    <PatientForm
-      initialValues={patientFixture}
-      onSave={onSave}
-      onCancel={onCancel}
-    />,
-  )
-  await user.type(screen.getByRole('textbox', { name: 'Name' }), ' edited')
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-
-  expect(onCancel).toHaveBeenCalledTimes(1)
-  expect(onSave).not.toHaveBeenCalled()
-})

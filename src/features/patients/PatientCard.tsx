@@ -1,23 +1,13 @@
 import { useId, useState } from 'react'
-import type { MouseEventHandler } from 'react'
+import type { MouseEvent } from 'react'
 import { Button } from '../../components/Button'
 import type { Patient } from './patient.schema'
 import { PatientDetails } from './PatientDetails'
-import {
-  Avatar,
-  AvatarImage,
-  Card,
-  CardHeader,
-  Description,
-  Identity,
-  PatientId,
-  PatientName,
-  ButtonContainer,
-} from './PatientCard.styles'
+import { Card } from './PatientCard.styles'
 
 type PatientCardProps = {
   patient: Patient
-  onOpenRecord: MouseEventHandler<HTMLButtonElement>
+  onOpenRecord: (patientId: string, trigger: HTMLButtonElement) => void
 }
 
 export const PatientCard = ({ patient, onOpenRecord }: PatientCardProps) => {
@@ -27,43 +17,55 @@ export const PatientCard = ({ patient, onOpenRecord }: PatientCardProps) => {
   const nameId = `${cardId}-name`
   const detailsId = `${cardId}-details`
 
+  const handleAvatarError = () => {
+    setFailedAvatar(patient.avatar)
+  }
+
+  const handleToggleDetails = () => {
+    setExpanded((previous) => !previous)
+  }
+
+  const handleOpenRecord = (event: MouseEvent<HTMLButtonElement>) => {
+    onOpenRecord(patient.id, event.currentTarget)
+  }
+
   return (
     <Card aria-labelledby={nameId}>
-      <CardHeader>
-        <Avatar aria-hidden="true">
+      <div className="card-header">
+        <span className="avatar" aria-hidden="true">
           {patient.avatar && patient.avatar !== failedAvatar ? (
-            <AvatarImage
+            <img
               src={patient.avatar}
               alt=""
               loading="lazy"
-              onError={() => setFailedAvatar(patient.avatar)}
+              onError={handleAvatarError}
             />
           ) : (
             patient.name.slice(0, 1).toUpperCase()
           )}
-        </Avatar>
-        <Identity>
-          <PatientName id={nameId}>{patient.name}</PatientName>
-          <PatientId>Patient ID: {patient.id}</PatientId>
-        </Identity>
-      </CardHeader>
-      <Description>
+        </span>
+        <div className="identity">
+          <h3 id={nameId}>{patient.name}</h3>
+          <p className="patient-id">Patient ID: {patient.id}</p>
+        </div>
+      </div>
+      <p className="description">
         {patient.description || 'No description available.'}
-      </Description>
-      <PatientDetails patient={patient} id={detailsId} hidden={!expanded} />
-      <ButtonContainer>
+      </p>
+      <div className="card-actions">
         <Button
           variant="secondary"
           aria-expanded={expanded}
           aria-controls={detailsId}
-          onClick={() => setExpanded((previous) => !previous)}
+          onClick={handleToggleDetails}
         >
           {expanded ? 'View less' : 'View more'}
         </Button>
-        <Button aria-haspopup="dialog" onClick={onOpenRecord}>
+        <Button aria-haspopup="dialog" onClick={handleOpenRecord}>
           Open record
         </Button>
-      </ButtonContainer>
+      </div>
+      <PatientDetails patient={patient} id={detailsId} hidden={!expanded} />
     </Card>
   )
 }

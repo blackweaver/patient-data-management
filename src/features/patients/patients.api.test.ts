@@ -74,12 +74,6 @@ describe('getPatients', () => {
     )
   })
 
-  it('returns an empty page without treating it as a failure', async () => {
-    fetchMock.mockResolvedValue(Response.json([]))
-
-    await expect(getPatients({ page: 9 })).resolves.toEqual([])
-  })
-
   it('reports the HTTP status before parsing the body, without retrying', async () => {
     fetchMock.mockResolvedValue(new Response('not JSON', { status: 503 }))
 

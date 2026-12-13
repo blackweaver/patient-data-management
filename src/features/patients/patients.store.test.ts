@@ -76,38 +76,26 @@ describe('patient changes', () => {
 })
 
 describe('patient changes persistence', () => {
-  it('restores additions and a rename while showing a refreshed remote website', async () => {
-    const { addPatient, editPatient } = store.getState()
-    const addition = await addPatient(patientValues)
-    const fields = { name: 'Edited remote patient' }
-    await editPatient(patientFixture.id, fields)
-
-    const savedChanges = localStorage.getItem(patientChangesStorageKey) ?? ''
-    expect(JSON.parse(savedChanges)).toEqual({
-      version: patientChangesStorageVersion,
-      state: {
-        additions: [addition],
-        edits: [{ id: patientFixture.id, fields }],
-      },
-    })
-
-    const { additions, edits } = createPatientsStore().getState()
-    const refreshed = {
-      ...patientFixture,
-      name: 'Refreshed remote patient',
-      website: 'https://example.test/refreshed',
-    }
-    expect(mergePatients([refreshed], additions, edits)).toEqual([
-      addition,
-      { ...refreshed, ...fields },
-    ])
-  })
-
   it('combines successive edits and restores an explicit URL clear for an accepted ID', async () => {
     const patient = { ...patientFixture, id: '__proto__' }
     const { editPatient } = store.getState()
     await editPatient(patient.id, { name: 'Renamed patient' })
     await editPatient(patient.id, { website: null })
+
+    expect(
+      JSON.parse(localStorage.getItem(patientChangesStorageKey) ?? ''),
+    ).toEqual({
+      version: patientChangesStorageVersion,
+      state: {
+        additions: [],
+        edits: [
+          {
+            id: patient.id,
+            fields: { name: 'Renamed patient', website: null },
+          },
+        ],
+      },
+    })
 
     const { additions, edits, storageIssue } = createPatientsStore().getState()
     expect(mergePatients([patient], additions, edits)).toEqual([

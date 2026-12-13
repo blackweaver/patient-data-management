@@ -3,25 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { Input } from './Input'
 
-it('associates each field with its label and hint', async () => {
+it('clears validation errors while preserving the field descriptions', async () => {
   const user = userEvent.setup()
-  render(
-    <>
-      <Input label="Name" hint="Use the full name." />
-      <Input label="Website" hint="Use a public URL." />
-    </>,
-  )
-
-  const name = screen.getByRole('textbox', { name: 'Name' })
-  const website = screen.getByRole('textbox', { name: 'Website' })
-  expect(name).toHaveAccessibleDescription('Use the full name.')
-  expect(website).toHaveAccessibleDescription('Use a public URL.')
-
-  await user.click(screen.getByText('Name'))
-  expect(name).toHaveFocus()
-})
-
-it('clears validation errors while preserving the field descriptions', () => {
   const { rerender } = render(
     <>
       <p id="name-context">Patient details.</p>
@@ -36,6 +19,8 @@ it('clears validation errors while preserving the field descriptions', () => {
   )
 
   const input = screen.getByRole('textbox', { name: 'Name' })
+  await user.click(screen.getByText('Name', { selector: 'label' }))
+  expect(input).toHaveFocus()
   expect(input).toHaveAttribute('aria-invalid', 'true')
   expect(input).toHaveAccessibleDescription(
     'Patient details. Use the full name. Name is required.',

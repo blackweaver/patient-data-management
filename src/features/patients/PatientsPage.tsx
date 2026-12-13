@@ -6,31 +6,14 @@ import {
   useRef,
   useState,
 } from 'react'
+import type { MouseEvent } from 'react'
 import brandLogo from '../../assets/patient-management-logo.webp'
 import { Button } from '../../components/Button'
 import { PatientCard } from './PatientCard'
 import { PatientCardSkeleton } from './PatientCardSkeleton'
 import { PatientDialog } from './PatientDialog'
 import type { PatientFormValues } from './patient.schema'
-import {
-  Brand,
-  BrandMark,
-  Directory,
-  DirectoryHeading,
-  Header,
-  HeaderContent,
-  Page,
-  PageActions,
-  PageIntro,
-  Pagination,
-  PatientList,
-  QueryState,
-  RecordCount,
-  SkipLink,
-  StorageWarning,
-  Subtitle,
-  Title,
-} from './PatientsPage.styles'
+import { PageLayout } from './PatientsPage.styles'
 import { patientChangesStorageKey } from './patients.storage'
 import { mergePatients, usePatientsStore } from './patients.store'
 import { usePatientsQuery } from './usePatientsQuery'
@@ -56,7 +39,6 @@ export const PatientsPage = () => {
     data,
     isPending,
     isError,
-    isFetching,
     fetchStatus,
     hasNextPage,
     fetchNextPage,
@@ -82,8 +64,12 @@ export const PatientsPage = () => {
   const patientListRef = useRef<HTMLUListElement | null>(null)
   const paginationRef = useRef<HTMLDivElement | null>(null)
   const paginationRequestRef = useRef<{ focus?: PaginationFocus } | null>(null)
+  const [isRetryingDirectory, setIsRetryingDirectory] = useState(false)
   const [isRequestingNextPage, setIsRequestingNextPage] = useState(false)
   const isNextPagePaused = isRequestingNextPage && fetchStatus === 'paused'
+  const isQueryPaused = fetchStatus === 'paused'
+  const isDirectoryRetryUnavailable =
+    isRetryingDirectory || fetchStatus !== 'idle'
   const canLoadMore = hasNextPage && fetchStatus === 'idle'
   const selectedId =
     selection && 'patientId' in selection ? selection.patientId : null
@@ -175,6 +161,55 @@ export const PatientsPage = () => {
     setSelection(null)
   }
 
+  const handleCreate = (event: MouseEvent<HTMLButtonElement>) => {
+    dialogTriggerRef.current = event.currentTarget
+    setSelection({ mode: 'create' })
+  }
+
+  const handleOpenRecord = (patientId: string, trigger: HTMLButtonElement) => {
+    dialogTriggerRef.current = trigger
+    setSelection({ mode: 'record', patientId })
+  }
+
+  const handleEdit = (patientId: string) => {
+    setSelection({ mode: 'edit', patientId })
+  }
+
+  const handleClose = () => {
+    setSelection(null)
+  }
+
+  const handleResetLocalChanges = () => {
+    if (window.confirm('Remove all local additions and edits?')) {
+      void resetLocalChanges()
+    }
+  }
+
+  const handleRetry = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (isDirectoryRetryUnavailable) return
+
+    const trigger = event.currentTarget
+    setIsRetryingDirectory(true)
+    try {
+      const result = await refetch({ cancelRefetch: false })
+      if (result.isSuccess && document.activeElement === trigger) {
+        directoryRef.current?.focus()
+      }
+    } finally {
+      setIsRetryingDirectory(false)
+    }
+  }
+
+  const handleLoadMore = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!data || !canLoadMore) return
+
+    loadNextPage({
+      button: event.currentTarget,
+      pageCount: data.pages.length,
+      visibleIds: new Set(patients.map((patient) => patient.id)),
+    })
+  }
+
   const savePatient = (
     values: PatientFormValues,
     changes?: Partial<PatientFormValues>,
@@ -190,119 +225,126 @@ export const PatientsPage = () => {
   }
 
   return (
-    <>
-      <SkipLink href="#patient-directory">Skip to patient directory</SkipLink>
-      <Header>
-        <HeaderContent>
-          <Brand>
-            <BrandMark
-              alt="Patient management"
-              src={brandLogo}
-              width={600}
-              height={201}
-            />
-          </Brand>
-        </HeaderContent>
-      </Header>
-      <Page>
-        <PageIntro>
-          <Title>Patients</Title>
-          <Subtitle>
-            A little clarity. A better overview of every patient.
-          </Subtitle>
-          <PageActions>
-            <Button
-              aria-haspopup="dialog"
-              onClick={(event) => {
-                dialogTriggerRef.current = event.currentTarget
-                setSelection({ mode: 'create' })
-              }}
-            >
+    <PageLayout>
+      <a className="skip-link" href="#patient-directory">
+        Skip to patient directory
+      </a>
+      <header>
+        <div className="header-content">
+          <img
+            className="brand-mark"
+            alt="Patient management"
+            src={brandLogo}
+            width={600}
+            height={201}
+          />
+        </div>
+      </header>
+      <main>
+        <div className="page-intro">
+          <h1>Patients</h1>
+          <div className="page-actions">
+            <Button aria-haspopup="dialog" onClick={handleCreate}>
               New patient
             </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (window.confirm('Remove all local additions and edits?')) {
-                  void resetLocalChanges()
-                }
-              }}
-            >
+            <Button variant="secondary" onClick={handleResetLocalChanges}>
               Reset local changes
             </Button>
-          </PageActions>
-        </PageIntro>
+          </div>
+        </div>
         {storageIssue && (
-          <StorageWarning role="alert">
+          <p className="storage-warning" role="alert">
             {storageWarnings[storageIssue.operation]}
-          </StorageWarning>
+          </p>
         )}
-        <Directory
+        <section
+          className="directory"
           ref={directoryRef}
           id="patient-directory"
           aria-labelledby="directory-title"
           tabIndex={-1}
         >
-          <DirectoryHeading>
+          <div className="directory-heading">
             <h2 id="directory-title">Patient directory</h2>
             {(data || patients.length > 0) && (
-              <RecordCount>
+              <p className="record-count">
                 {patients.length}{' '}
                 {patients.length === 1 ? 'patient' : 'patients'} loaded
-              </RecordCount>
+              </p>
             )}
-          </DirectoryHeading>
-          {isPending && (
+          </div>
+          {isPending && !isRetryingDirectory && (
             <>
-              <QueryState role="status">
-                <h3>Loading patients…</h3>
-                <p>Please wait while we retrieve the patient directory.</p>
-              </QueryState>
-              <PatientList aria-hidden="true">
+              <div className="query-state" role="status">
+                <h3>
+                  {isQueryPaused
+                    ? 'Waiting for a connection'
+                    : 'Loading patients…'}
+                </h3>
+                <p>
+                  {isQueryPaused
+                    ? 'The patient directory will load when you reconnect.'
+                    : 'Please wait while we retrieve the patient directory.'}
+                </p>
+              </div>
+              <ul className="patient-list" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, index) => (
                   <li key={index}>
                     <PatientCardSkeleton />
                   </li>
                 ))}
-              </PatientList>
+              </ul>
             </>
           )}
-          {isError && !isFetchNextPageError && (
-            <QueryState>
-              <div role="alert">
-                <h3>Unable to load patients</h3>
-                <p>
-                  We couldn’t retrieve the patient directory. Please try again.
-                </p>
-              </div>
-              <Button disabled={isFetching} onClick={() => void refetch()}>
-                {isFetching ? 'Retrying…' : 'Try again'}
+          {(isRetryingDirectory || (isError && !isFetchNextPageError)) && (
+            <div className="query-state">
+              {!isDirectoryRetryUnavailable && (
+                <div role="alert">
+                  <h3>Unable to load patients</h3>
+                  <p>
+                    We couldn’t retrieve the patient directory. Please try
+                    again.
+                  </p>
+                </div>
+              )}
+              <p role="status">
+                {isQueryPaused
+                  ? 'Waiting for a connection to retry loading patients.'
+                  : isDirectoryRetryUnavailable && 'Retrying to load patients…'}
+              </p>
+              <Button
+                aria-disabled={isDirectoryRetryUnavailable}
+                onClick={handleRetry}
+              >
+                Try again
               </Button>
-            </QueryState>
+            </div>
           )}
           {data && patients.length === 0 && !isError && (
-            <QueryState role="status">
+            <div className="query-state" role="status">
               <h3>No patients yet</h3>
               <p>The patient directory is currently empty.</p>
-            </QueryState>
+            </div>
           )}
           {patients.length > 0 && (
-            <PatientList ref={patientListRef} aria-label="Patients">
+            <ul
+              className="patient-list"
+              ref={patientListRef}
+              role="list"
+              aria-label="Patients"
+            >
               {patients.map((patient) => (
                 <li key={patient.id}>
                   <PatientCard
                     patient={patient}
-                    onOpenRecord={(event) => {
-                      dialogTriggerRef.current = event.currentTarget
-                      setSelection({ mode: 'record', patientId: patient.id })
-                    }}
+                    onOpenRecord={handleOpenRecord}
                   />
                 </li>
               ))}
-            </PatientList>
+            </ul>
           )}
           {data && patients.length > 0 && (
-            <Pagination ref={paginationRef}>
+            <div className="pagination" ref={paginationRef}>
               <p role="status">
                 {isNextPagePaused
                   ? 'Waiting for a connection to load more patients.'
@@ -318,32 +360,24 @@ export const PatientsPage = () => {
                 aria-disabled={!canLoadMore}
                 className={hasNextPage ? undefined : 'pagination-complete'}
                 tabIndex={hasNextPage ? undefined : -1}
-                onClick={(event) => {
-                  if (!canLoadMore) return
-
-                  loadNextPage({
-                    button: event.currentTarget,
-                    pageCount: data.pages.length,
-                    visibleIds: new Set(patients.map((patient) => patient.id)),
-                  })
-                }}
+                onClick={handleLoadMore}
               >
                 {isFetchNextPageError ? 'Retry loading more' : 'Load more'}
               </Button>
-            </Pagination>
+            </div>
           )}
-        </Directory>
-      </Page>
+        </section>
+      </main>
       <PatientDialog
         mode={selection?.mode}
         patient={selectedPatient}
         patientId={selectedId}
-        onEdit={(patientId) => setSelection({ mode: 'edit', patientId })}
+        onEdit={handleEdit}
         onSave={savePatient}
-        onClose={() => setSelection(null)}
+        onClose={handleClose}
         returnFocusRef={dialogTriggerRef}
         fallbackFocusRef={directoryRef}
       />
-    </>
+    </PageLayout>
   )
 }
