@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { Button } from '../../components/Button'
 
 // At 48rem, the page gains more breathing room.
 export const SkipLink = styled.a`
@@ -29,7 +30,7 @@ export const HeaderContent = styled.div`
   gap: var(--space-4);
   max-width: var(--layout-max-width);
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: 0 var(--space-4);
 
   @media (min-width: 48rem) {
     padding-inline: var(--space-8);
@@ -39,21 +40,13 @@ export const HeaderContent = styled.div`
 export const Brand = styled.p`
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  font-weight: var(--font-weight-semibold);
+  max-width: 100%;
 `
 
-export const BrandMark = styled.span`
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: var(--control-min-height);
-  height: var(--control-min-height);
-  border-radius: var(--radius-control);
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-  font-size: var(--font-size-heading);
-  line-height: var(--control-min-height);
+export const BrandMark = styled.img`
+  width: 300px;
+  max-width: 100%;
+  height: auto;
 `
 
 export const Page = styled.main`
@@ -68,17 +61,30 @@ export const Page = styled.main`
 
 export const PageIntro = styled.div`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: dense;
+  justify-items: start;
   gap: var(--space-3);
   margin-bottom: var(--space-12);
+
+  @media (min-width: 48rem) {
+    grid-template-columns: 1fr 1fr;
+  }
 `
 
 export const Title = styled.h1`
   font-size: var(--font-size-title);
   font-weight: var(--font-weight-semibold);
+  grid-column: 1;
 `
 
 export const Subtitle = styled.p`
   color: var(--color-text-muted);
+  grid-column: 1;
+`
+
+export const ButtonNewPatient = styled(Button)`
+  justify-self: end;
 `
 
 export const Directory = styled.section`

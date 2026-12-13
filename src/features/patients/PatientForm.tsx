@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useId } from 'react'
+import { useEffect, useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
@@ -9,13 +9,23 @@ import type { Patient, PatientFormValues } from './patient.schema'
 import { DescriptionInput, Form, FormActions } from './PatientForm.styles'
 
 type PatientFormProps = {
+  patientId?: string
   initialValues?: Pick<Patient, 'id' | keyof PatientFormValues>
-  onSave: (values: PatientFormValues) => void
+  autoFocusName?: boolean
+  saveDisabled?: boolean
+  onDirtyChange?: (isDirty: boolean) => void
+  onSave: (
+    values: PatientFormValues,
+    changes?: Partial<PatientFormValues>,
+  ) => void
   onCancel: () => void
 }
 
 const PatientFormFields = ({
   initialValues,
+  autoFocusName,
+  saveDisabled,
+  onDirtyChange,
   onSave,
   onCancel,
 }: PatientFormProps) => {
@@ -23,7 +33,7 @@ const PatientFormFields = ({
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty, dirtyFields },
   } = useForm({
     resolver: zodResolver(patientFormSchema),
     defaultValues: {
@@ -34,10 +44,31 @@ const PatientFormFields = ({
     },
   })
 
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  const submit = handleSubmit((values) => {
+    if (saveDisabled) return
+
+    if (!initialValues) {
+      onSave(values)
+      return
+    }
+
+    onSave(values, {
+      ...(dirtyFields.name && { name: values.name }),
+      ...(dirtyFields.description && { description: values.description }),
+      ...(dirtyFields.avatar && { avatar: values.avatar }),
+      ...(dirtyFields.website && { website: values.website }),
+    })
+  })
+
   return (
-    <Form noValidate onSubmit={handleSubmit((values) => onSave(values))}>
+    <Form noValidate onSubmit={submit}>
       <Input
         label="Name"
+        autoFocus={autoFocusName}
         required
         {...register('name')}
         error={errors.name?.message}
@@ -67,17 +98,21 @@ const PatientFormFields = ({
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit">Save patient</Button>
+        <Button type="submit" disabled={saveDisabled}>
+          Save patient
+        </Button>
       </FormActions>
     </Form>
   )
 }
 
-export const PatientForm = (props: PatientFormProps) => (
-  <PatientFormFields
-    key={
-      props.initialValues ? `patient-${props.initialValues.id}` : 'new-patient'
-    }
-    {...props}
-  />
-)
+export const PatientForm = (props: PatientFormProps) => {
+  const patientId = props.patientId ?? props.initialValues?.id
+
+  return (
+    <PatientFormFields
+      key={patientId === undefined ? 'new-patient' : `patient-${patientId}`}
+      {...props}
+    />
+  )
+}

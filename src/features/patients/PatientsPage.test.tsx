@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PatientsPage } from './PatientsPage'
@@ -220,7 +227,7 @@ describe('PatientsPage query integration', () => {
     const closeButton = within(dialog).getByRole('button', { name: 'Close' })
     await waitFor(() => expect(closeButton).toHaveFocus())
     await user.tab({ shift: true })
-    expect(within(dialog).getByRole('link')).toHaveFocus()
+    expect(within(dialog).getByRole('button', { name: 'Edit' })).toHaveFocus()
     await user.tab()
     expect(closeButton).toHaveFocus()
     await user.keyboard('{Escape}')
@@ -430,4 +437,264 @@ describe('PatientsPage query integration', () => {
 
     await waitFor(() => expect(signal?.aborted).toBe(true))
   })
+})
+
+describe('PatientsPage create and edit integration', () => {
+  it('adds a patient at the start of the directory and closes the form', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.fn()
+    vi.stubGlobal('confirm', confirm)
+    fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+    renderPage()
+    await screen.findByRole('article', { name: patientFixture.name })
+
+    const trigger = screen.getByRole('button', { name: 'New patient' })
+    await user.click(trigger)
+    const form = screen.getByRole('dialog', { name: 'New patient' })
+    await user.type(within(form).getByLabelText('Name'), ' Local patient ')
+    await user.click(within(form).getByRole('button', { name: 'Save patient' }))
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const [first, second] = screen.getAllByRole('article')
+    expect(first).toHaveAccessibleName('Local patient')
+    expect(first).toHaveTextContent(/Patient ID: local-/)
+    expect(second).toHaveAccessibleName(patientFixture.name)
+
+    await user.click(trigger)
+    const nextForm = screen.getByRole('dialog', { name: 'New patient' })
+    expect(within(nextForm).getByLabelText('Name')).toHaveValue('')
+    await user.click(within(nextForm).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('edits a record in place and shows the saved values when its record is reopened', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+    renderPage()
+    const card = await screen.findByRole('article', {
+      name: patientFixture.name,
+    })
+    const trigger = within(card).getByRole('button', { name: 'Open record' })
+
+    await user.click(trigger)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const form = screen.getByRole('dialog', { name: 'Edit patient' })
+    const name = within(form).getByLabelText('Name')
+    expect(name).toHaveValue(patientFixture.name)
+    expect(name).toHaveFocus()
+    const description = within(form).getByLabelText('Description')
+    expect(description).toHaveValue(patientFixture.description)
+    await user.clear(name)
+    await user.type(name, 'Updated patient')
+    await user.clear(description)
+    await user.type(description, 'Updated fictional record.')
+    await user.click(within(form).getByRole('button', { name: 'Save patient' }))
+
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toEqual([card])
+    expect(card).toHaveAccessibleName('Updated patient')
+    expect(card).toHaveTextContent('Updated fictional record.')
+
+    await user.click(trigger)
+    const record = screen.getByRole('dialog', { name: 'Updated patient' })
+    expect(
+      within(record).getByText(`Patient ID: ${patientFixture.id}`),
+    ).toBeVisible()
+    expect(within(record).getByText('Updated fictional record.')).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['discard', 'save'] as const)(
+    'keeps a dirty edit during a refresh that omits its patient, then lets the user %s',
+    async (action) => {
+      const user = userEvent.setup()
+      const confirm = vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true)
+      vi.stubGlobal('confirm', confirm)
+      const otherPatient = {
+        ...patientFixture,
+        id: 'remote-002',
+        name: 'Patient 002',
+      }
+      fetchMock
+        .mockResolvedValueOnce(Response.json([patientFixture]))
+        .mockResolvedValueOnce(Response.json([otherPatient]))
+        .mockResolvedValueOnce(Response.json([otherPatient, patientFixture]))
+      renderPage()
+      const card = await screen.findByRole('article', {
+        name: patientFixture.name,
+      })
+      await user.click(
+        within(card).getByRole('button', { name: 'Open record' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Edit' }))
+      const dialog = screen.getByRole('dialog', { name: 'Edit patient' })
+      const name = within(dialog).getByLabelText('Name')
+      const save = within(dialog).getByRole('button', { name: 'Save patient' })
+      await user.clear(name)
+      await user.type(name, 'Draft name')
+
+      await act(async () => {
+        await queryClient.refetchQueries()
+      })
+      expect(await within(dialog).findByRole('status')).toHaveTextContent(
+        'This patient is temporarily unavailable.',
+      )
+      expect(name).toHaveValue('Draft name')
+      expect(save).toBeDisabled()
+      await user.keyboard('{Enter}')
+      expect(dialog).toBeVisible()
+      expect(confirm).not.toHaveBeenCalled()
+
+      await user.keyboard('{Escape}')
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        'Discard unsaved changes?',
+      )
+      expect(dialog).toBeVisible()
+      expect(name).toHaveValue('Draft name')
+
+      if (action === 'discard') {
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+        expect(confirm).toHaveBeenCalledTimes(2)
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      }
+
+      await act(async () => {
+        await queryClient.refetchQueries()
+      })
+
+      if (action === 'save') {
+        await waitFor(() => expect(save).toBeEnabled())
+        expect(within(dialog).getByRole('status')).toBeEmptyDOMElement()
+        expect(name).toHaveValue('Draft name')
+        await user.click(save)
+        expect(confirm).toHaveBeenCalledTimes(1)
+      }
+
+      const restoredCard = await screen.findByRole('article', {
+        name: action === 'save' ? 'Draft name' : patientFixture.name,
+      })
+      expect(restoredCard).toHaveTextContent(`Patient ID: ${patientFixture.id}`)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['rename', 'clear website'] as const)(
+    'combines refreshed data with an edit that will %s',
+    async (action) => {
+      const user = userEvent.setup()
+      const refreshedPatient = {
+        ...patientFixture,
+        description: 'Refreshed fictional record.',
+        website: 'https://example.test/refreshed',
+      }
+      fetchMock
+        .mockResolvedValueOnce(Response.json([patientFixture]))
+        .mockResolvedValueOnce(Response.json([refreshedPatient]))
+      renderPage()
+      const card = await screen.findByRole('article', {
+        name: patientFixture.name,
+      })
+      const trigger = within(card).getByRole('button', { name: 'Open record' })
+      await user.click(trigger)
+      await user.click(screen.getByRole('button', { name: 'Edit' }))
+      const form = screen.getByRole('dialog', { name: 'Edit patient' })
+
+      if (action === 'rename') {
+        const name = within(form).getByLabelText('Name')
+        await user.clear(name)
+        await user.type(name, 'Updated patient')
+      } else {
+        await user.clear(within(form).getByLabelText('Website'))
+      }
+
+      await act(async () => {
+        await queryClient.refetchQueries()
+      })
+      await screen.findByText(refreshedPatient.description)
+      await user.click(
+        within(form).getByRole('button', { name: 'Save patient' }),
+      )
+      await user.click(trigger)
+
+      const record = screen.getByRole('dialog', {
+        name: action === 'rename' ? 'Updated patient' : patientFixture.name,
+      })
+      expect(
+        within(record).getByText(refreshedPatient.description),
+      ).toBeVisible()
+      if (action === 'rename') {
+        expect(within(record).getByRole('link')).toHaveAttribute(
+          'href',
+          refreshedPatient.website,
+        )
+      } else {
+        expect(within(record).getByText('No website available.')).toBeVisible()
+      }
+    },
+  )
+
+  it.each(['Cancel', 'Close', 'Escape', 'outside the dialog'])(
+    'confirms before discarding a dirty edit via %s',
+    async (dismissal) => {
+      const user = userEvent.setup()
+      const confirm = vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true)
+      vi.stubGlobal('confirm', confirm)
+      fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+      renderPage()
+      const card = await screen.findByRole('article', {
+        name: patientFixture.name,
+      })
+      const trigger = within(card).getByRole('button', { name: 'Open record' })
+      await user.click(trigger)
+      await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+      const form = screen.getByRole('dialog', { name: 'Edit patient' })
+      const name = within(form).getByLabelText('Name')
+      await user.clear(name)
+      await user.type(name, 'Unsaved name')
+      const dismiss = async () => {
+        if (dismissal === 'Escape') {
+          await user.keyboard('{Escape}')
+        } else if (dismissal === 'outside the dialog') {
+          await act(async () => {
+            fireEvent.pointerDown(document.body, {
+              pointerType: 'mouse',
+              button: 0,
+            })
+            fireEvent.click(document.body)
+          })
+        } else {
+          await user.click(
+            within(form).getByRole('button', { name: dismissal }),
+          )
+        }
+      }
+
+      await dismiss()
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(form).toBeVisible()
+      expect(name).toHaveValue('Unsaved name')
+
+      await dismiss()
+      expect(confirm).toHaveBeenCalledTimes(2)
+      await waitFor(() => expect(trigger).toHaveFocus())
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(card).toHaveAccessibleName(patientFixture.name)
+
+      await user.click(screen.getByRole('button', { name: 'New patient' }))
+      const newForm = screen.getByRole('dialog', { name: 'New patient' })
+      expect(within(newForm).getByLabelText('Name')).toHaveValue('')
+    },
+  )
 })
