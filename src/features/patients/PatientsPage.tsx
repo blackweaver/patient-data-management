@@ -1,6 +1,8 @@
+import { useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import { PatientCard } from './PatientCard'
 import { PatientCardSkeleton } from './PatientCardSkeleton'
+import { PatientDialog } from './PatientDialog'
 import {
   Brand,
   BrandMark,
@@ -22,6 +24,15 @@ import { usePatientsQuery } from './usePatientsQuery'
 export const PatientsPage = () => {
   const { data, isPending, isError, isFetching, refetch } = usePatientsQuery()
   const patients = data?.pages.flat() ?? []
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const recordTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const directoryRef = useRef<HTMLElement | null>(null)
+  const selectedPatient = patients.find((patient) => patient.id === selectedId)
+
+  // Invalidate a missing selection before a later response can restore it.
+  if (data && selectedId !== null && !selectedPatient) {
+    setSelectedId(null)
+  }
 
   return (
     <>
@@ -42,6 +53,7 @@ export const PatientsPage = () => {
           </Subtitle>
         </PageIntro>
         <Directory
+          ref={directoryRef}
           id="patient-directory"
           aria-labelledby="directory-title"
           tabIndex={-1}
@@ -93,13 +105,25 @@ export const PatientsPage = () => {
             <PatientList aria-label="Patients">
               {patients.map((patient) => (
                 <li key={patient.id}>
-                  <PatientCard patient={patient} />
+                  <PatientCard
+                    patient={patient}
+                    onOpenRecord={(event) => {
+                      recordTriggerRef.current = event.currentTarget
+                      setSelectedId(patient.id)
+                    }}
+                  />
                 </li>
               ))}
             </PatientList>
           )}
         </Directory>
       </Page>
+      <PatientDialog
+        patient={selectedPatient}
+        onClose={() => setSelectedId(null)}
+        returnFocusRef={recordTriggerRef}
+        fallbackFocusRef={directoryRef}
+      />
     </>
   )
 }

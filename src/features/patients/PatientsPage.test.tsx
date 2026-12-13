@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PatientsPage } from './PatientsPage'
@@ -128,6 +128,210 @@ describe('PatientsPage query integration', () => {
       within(firstCard).getByRole('button', { name: 'View less' }),
     ).toHaveAttribute('aria-expanded', 'true')
     expect(secondToggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('opens the chosen record with keyboard access and returns focus after closing', async () => {
+    const user = userEvent.setup()
+    const secondPatient = {
+      ...patientFixture,
+      id: 'remote-002',
+      name: 'Patient 002',
+      description: '',
+      website: null,
+    }
+    fetchMock.mockResolvedValueOnce(
+      Response.json([patientFixture, secondPatient]),
+    )
+    renderPage()
+
+    const firstCard = await screen.findByRole('article', {
+      name: patientFixture.name,
+    })
+    const secondCard = screen.getByRole('article', { name: secondPatient.name })
+    await user.click(
+      within(firstCard).getByRole('button', { name: 'View more' }),
+    )
+    await user.tab()
+    const firstTrigger = within(firstCard).getByRole('button', {
+      name: 'Open record',
+    })
+    expect(firstTrigger).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    const dialog = await screen.findByRole('dialog', {
+      name: patientFixture.name,
+    })
+    expect(dialog).toHaveAccessibleDescription('Patient record details.')
+    expect(
+      within(dialog).getByText(`Patient ID: ${patientFixture.id}`),
+    ).toBeVisible()
+    expect(within(dialog).getByText(patientFixture.description)).toBeVisible()
+    expect(within(dialog).getByText('Jan 1, 2026')).toBeVisible()
+    expect(within(dialog).getByRole('link')).toHaveAttribute(
+      'href',
+      patientFixture.website,
+    )
+
+    const closeButton = within(dialog).getByRole('button', { name: 'Close' })
+    await waitFor(() => expect(closeButton).toHaveFocus())
+    await user.tab({ shift: true })
+    expect(within(dialog).getByRole('link')).toHaveFocus()
+    await user.tab()
+    expect(closeButton).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(firstTrigger).toHaveFocus())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      within(firstCard).getByRole('button', { name: 'View less' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+
+    const secondTrigger = within(secondCard).getByRole('button', {
+      name: 'Open record',
+    })
+    await user.click(secondTrigger)
+    const secondDialog = await screen.findByRole('dialog', {
+      name: secondPatient.name,
+    })
+    expect(
+      within(secondDialog).getByText(`Patient ID: ${secondPatient.id}`),
+    ).toBeVisible()
+    expect(
+      within(secondDialog).getByText('No description available.'),
+    ).toBeVisible()
+    expect(
+      within(secondDialog).getByText('No website available.'),
+    ).toBeVisible()
+    expect(
+      within(secondDialog).queryByText(patientFixture.description),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      within(secondDialog).getByRole('button', { name: 'Close' }),
+    )
+    await waitFor(() => expect(secondTrigger).toHaveFocus())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the selected record current when refreshed patients change order and details', async () => {
+    const user = userEvent.setup()
+    const secondPatient = {
+      ...patientFixture,
+      id: 'remote-002',
+      name: 'Patient 002',
+    }
+    fetchMock.mockResolvedValueOnce(
+      Response.json([patientFixture, secondPatient]),
+    )
+    renderPage()
+    const firstCard = await screen.findByRole('article', {
+      name: patientFixture.name,
+    })
+    const trigger = within(firstCard).getByRole('button', {
+      name: 'Open record',
+    })
+    await user.click(trigger)
+
+    fetchMock.mockResolvedValueOnce(
+      Response.json([
+        secondPatient,
+        {
+          ...patientFixture,
+          name: 'Updated patient 001',
+          description: 'Updated fictional record.',
+        },
+      ]),
+    )
+    await queryClient.refetchQueries()
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Updated patient 001',
+    })
+    expect(within(dialog).getByText('Updated fictional record.')).toBeVisible()
+    expect(
+      within(dialog).getByText(`Patient ID: ${patientFixture.id}`),
+    ).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it.each([false, true])(
+    'keeps a removed record closed when it returns (empty directory: %s)',
+    async (emptyDirectory) => {
+      const user = userEvent.setup()
+      const secondPatient = {
+        ...patientFixture,
+        id: 'remote-002',
+        name: 'Patient 002',
+      }
+      fetchMock.mockResolvedValueOnce(
+        Response.json([patientFixture, secondPatient]),
+      )
+      renderPage()
+      const firstCard = await screen.findByRole('article', {
+        name: patientFixture.name,
+      })
+      await user.click(
+        within(firstCard).getByRole('button', { name: 'Open record' }),
+      )
+      await screen.findByRole('dialog', { name: patientFixture.name })
+
+      fetchMock.mockResolvedValueOnce(
+        Response.json(emptyDirectory ? [] : [secondPatient]),
+      )
+      await act(async () => {
+        await queryClient.refetchQueries()
+      })
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      expect(firstCard).not.toBeInTheDocument()
+      const directory = screen.getByRole('region', {
+        name: 'Patient directory',
+      })
+      await waitFor(() => expect(directory).toHaveFocus())
+
+      fetchMock.mockResolvedValueOnce(
+        Response.json([patientFixture, secondPatient]),
+      )
+      await act(async () => {
+        await queryClient.refetchQueries()
+      })
+      const restoredCard = await screen.findByRole('article', {
+        name: patientFixture.name,
+        hidden: true,
+      })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(directory).toHaveFocus()
+
+      const trigger = within(restoredCard).getByRole('button', {
+        name: 'Open record',
+      })
+      await user.click(trigger)
+      await screen.findByRole('dialog', { name: patientFixture.name })
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(trigger).toHaveFocus())
+    },
+  )
+
+  it('keeps the selected record open when a refresh fails', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(Response.json([patientFixture]))
+    renderPage()
+    const card = await screen.findByRole('article', {
+      name: patientFixture.name,
+    })
+    await user.click(within(card).getByRole('button', { name: 'Open record' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: patientFixture.name,
+    })
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Network unavailable'))
+    await act(async () => {
+      await queryClient.refetchQueries()
+    })
+    await screen.findByRole('alert', { hidden: true })
+    expect(dialog).toBeVisible()
+    expect(within(dialog).getByText(patientFixture.description)).toBeVisible()
   })
 
   it.each([
