@@ -10,6 +10,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PatientsPage } from './PatientsPage'
+import { PATIENTS_PAGE_SIZE } from './patients.api'
 import { patientFixture } from './patients.fixtures'
 import { patientChangesStorageKey } from './patients.storage'
 import { usePatientsStore } from './patients.store'
@@ -33,6 +34,7 @@ beforeEach(() => {
 
 afterEach(() => {
   queryClient.clear()
+  window.dispatchEvent(new Event('online'))
   vi.restoreAllMocks()
   Reflect.deleteProperty(navigator, 'locks')
   usePatientsStore.setState(usePatientsStore.getInitialState(), true)
@@ -106,6 +108,224 @@ const renderPage = () =>
       <PatientsPage />
     </QueryClientProvider>,
   )
+
+describe('PatientsPage pagination integration', () => {
+  const fullPage = [
+    patientFixture,
+    ...Array.from({ length: PATIENTS_PAGE_SIZE - 1 }, (_, index) => ({
+      ...patientFixture,
+      id: `page-one-${index}`,
+      name: `Page one patient ${index}`,
+    })),
+  ]
+  const nextPatient = {
+    ...patientFixture,
+    id: 'page-two-patient',
+    name: 'Page two patient',
+  }
+
+  it('appends one batch when scroll and button triggers overlap, keeping local changes and card focus', async () => {
+    const user = userEvent.setup()
+    let intersect: ((isIntersecting: boolean) => void) | undefined
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          callback: (entries: { isIntersecting: boolean }[]) => void,
+        ) {
+          intersect = (isIntersecting) => callback([{ isIntersecting }])
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const { addPatient, editPatient } = usePatientsStore.getState()
+    await addPatient({
+      name: 'Local patient',
+      description: '',
+      avatar: null,
+      website: null,
+    })
+    await editPatient(patientFixture.id, { name: 'Edited first patient' })
+    await editPatient(nextPatient.id, { name: 'Edited next patient' })
+    let resolveResponse: ((response: Response) => void) | undefined
+    fetchMock
+      .mockResolvedValueOnce(Response.json(fullPage))
+      .mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          resolveResponse = resolve
+        }),
+      )
+    renderPage()
+
+    const firstRemote = await screen.findByRole('article', {
+      name: 'Edited first patient',
+    })
+    const toggle = within(firstRemote).getByRole('button', {
+      name: 'View more',
+    })
+    await user.click(toggle)
+    const loadMore = screen.getByRole('button', { name: 'Load more' })
+    act(() => intersect?.(false))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      intersect?.(true)
+      fireEvent.click(loadMore)
+    })
+    expect(await screen.findByText('Loading more patients…')).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://patients.example.test/users?page=2&limit=12',
+    )
+    expect(toggle).toHaveFocus()
+
+    resolveResponse?.(Response.json([patientFixture, nextPatient]))
+    const appended = await screen.findByRole('article', {
+      name: 'Edited next patient',
+    })
+    const cards = screen.getAllByRole('article')
+    expect(cards).toHaveLength(PATIENTS_PAGE_SIZE + 2)
+    expect(cards[0]).toHaveAccessibleName('Local patient')
+    expect(cards[1]).toBe(firstRemote)
+    expect(cards.at(-1)).toBe(appended)
+    expect(toggle).toHaveFocus()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('All patients loaded.')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Load more' }),
+    ).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries only the failed page with the keyboard when observation is unavailable and stops on an empty page', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('IntersectionObserver', undefined)
+    fetchMock
+      .mockResolvedValueOnce(Response.json(fullPage))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json([]))
+    renderPage()
+
+    const loadMore = await screen.findByRole('button', { name: 'Load more' })
+    const cards = screen.getAllByRole('article')
+    loadMore.focus()
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to load more patients.',
+    )
+    expect(screen.getAllByRole('article')).toEqual(cards)
+    expect(
+      screen.getByRole('button', { name: 'Retry loading more' }),
+    ).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText('All patients loaded.')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toEqual(cards)
+    expect(loadMore).toHaveFocus()
+    expect(loadMore).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{Enter}')
+    expect(
+      fetchMock.mock.calls.map(([url]) => new URL(String(url)).search),
+    ).toEqual(['?page=1&limit=12', '?page=2&limit=12', '?page=2&limit=12'])
+  })
+
+  it.each(['Load more', 'Retry loading more'])(
+    'continues forward through the new cards after activating %s with the keyboard',
+    async (action) => {
+      const user = userEvent.setup()
+      vi.stubGlobal('IntersectionObserver', undefined)
+      const lastPatient = {
+        ...patientFixture,
+        id: 'last-patient',
+        name: 'Last patient',
+      }
+      fetchMock.mockResolvedValueOnce(Response.json(fullPage))
+      if (action === 'Retry loading more') {
+        fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
+      }
+      fetchMock.mockResolvedValueOnce(
+        Response.json([patientFixture, nextPatient, lastPatient]),
+      )
+      renderPage()
+
+      const loadMore = await screen.findByRole('button', { name: 'Load more' })
+      loadMore.focus()
+      if (action === 'Retry loading more') {
+        await user.keyboard('{Enter}')
+        expect(
+          await screen.findByRole('button', { name: action }),
+        ).toHaveFocus()
+      }
+      await user.keyboard('{Enter}')
+
+      const firstNewCard = await screen.findByRole('article', {
+        name: nextPatient.name,
+      })
+      expect(
+        within(firstNewCard).getByRole('button', { name: 'View more' }),
+      ).toHaveFocus()
+      await user.tab()
+      expect(
+        within(firstNewCard).getByRole('button', { name: 'Open record' }),
+      ).toHaveFocus()
+      await user.tab()
+      const lastCard = screen.getByRole('article', { name: lastPatient.name })
+      expect(
+        within(lastCard).getByRole('button', { name: 'View more' }),
+      ).toHaveFocus()
+    },
+  )
+
+  it('announces paused pagination and resumes loading on reconnect', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('IntersectionObserver', undefined)
+    let resolveResponse: ((response: Response) => void) | undefined
+    fetchMock
+      .mockResolvedValueOnce(Response.json(fullPage))
+      .mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          resolveResponse = resolve
+        }),
+      )
+    renderPage()
+
+    const loadMore = await screen.findByRole('button', { name: 'Load more' })
+    const existingCards = screen.getAllByRole('article')
+    window.dispatchEvent(new Event('offline'))
+    await user.click(loadMore)
+
+    const status = screen.getByRole('status')
+    await waitFor(() => {
+      expect(status).toHaveTextContent(
+        'Waiting for a connection to load more patients',
+      )
+    })
+    expect(loadMore).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getAllByRole('article')).toEqual(existingCards)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await user.tab({ shift: true })
+    const lastRecordButton = screen
+      .getAllByRole('button', { name: 'Open record' })
+      .at(-1)
+    expect(lastRecordButton).toHaveFocus()
+    window.dispatchEvent(new Event('online'))
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Loading more patients…'),
+    )
+
+    resolveResponse?.(Response.json([nextPatient]))
+    expect(
+      await screen.findByRole('article', { name: nextPatient.name }),
+    ).toBeVisible()
+    expect(status).toHaveTextContent('All patients loaded.')
+    expect(lastRecordButton).toHaveFocus()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('PatientsPage query integration', () => {
   it('shows loading before displaying the first page in server order', async () => {

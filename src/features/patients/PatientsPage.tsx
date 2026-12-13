@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import brandLogo from '../../assets/patient-management-logo.webp'
 import { Button } from '../../components/Button'
 import { PatientCard } from './PatientCard'
@@ -15,6 +22,7 @@ import {
   Page,
   PageActions,
   PageIntro,
+  Pagination,
   PatientList,
   QueryState,
   RecordCount,
@@ -30,6 +38,12 @@ import { usePatientsQuery } from './usePatientsQuery'
 type PatientDialogSelection =
   { mode: 'create' } | { mode: 'record' | 'edit'; patientId: string }
 
+type PaginationFocus = {
+  button: HTMLButtonElement
+  pageCount: number
+  visibleIds: ReadonlySet<string>
+}
+
 const storageWarnings = {
   read: 'Saved local changes could not be loaded. You can continue using the directory.',
   write: 'Local changes are only in memory and may be lost when you reload.',
@@ -38,7 +52,18 @@ const storageWarnings = {
 }
 
 export const PatientsPage = () => {
-  const { data, isPending, isError, isFetching, refetch } = usePatientsQuery()
+  const {
+    data,
+    isPending,
+    isError,
+    isFetching,
+    fetchStatus,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    refetch,
+  } = usePatientsQuery()
   const additions = usePatientsStore((state) => state.additions)
   const edits = usePatientsStore((state) => state.edits)
   const addPatient = usePatientsStore((state) => state.addPatient)
@@ -54,9 +79,84 @@ export const PatientsPage = () => {
   )
   const dialogTriggerRef = useRef<HTMLButtonElement | null>(null)
   const directoryRef = useRef<HTMLElement | null>(null)
+  const patientListRef = useRef<HTMLUListElement | null>(null)
+  const paginationRef = useRef<HTMLDivElement | null>(null)
+  const paginationRequestRef = useRef<{ focus?: PaginationFocus } | null>(null)
+  const [isRequestingNextPage, setIsRequestingNextPage] = useState(false)
+  const isNextPagePaused = isRequestingNextPage && fetchStatus === 'paused'
+  const canLoadMore = hasNextPage && fetchStatus === 'idle'
   const selectedId =
     selection && 'patientId' in selection ? selection.patientId : null
   const selectedPatient = patients.find((patient) => patient.id === selectedId)
+
+  const loadNextPage = useCallback(
+    (focus?: PaginationFocus) => {
+      if (paginationRequestRef.current) return
+
+      paginationRequestRef.current = { focus }
+      setIsRequestingNextPage(true)
+      void fetchNextPage({ cancelRefetch: false }).then((result) => {
+        if (
+          !focus ||
+          !result.data ||
+          result.data.pages.length <= focus.pageCount
+        ) {
+          paginationRequestRef.current = null
+        }
+        setIsRequestingNextPage(false)
+      })
+    },
+    [fetchNextPage],
+  )
+
+  useLayoutEffect(() => {
+    const focus = paginationRequestRef.current?.focus
+    if (!focus || !data || data.pages.length <= focus.pageCount) return
+
+    paginationRequestRef.current = null
+    if (document.activeElement !== focus.button) return
+
+    const appendedIds = new Set(
+      data.pages
+        .slice(focus.pageCount)
+        .flat()
+        .map((patient) => patient.id),
+    )
+    const firstNewIndex = patients.findIndex(
+      ({ id }) => appendedIds.has(id) && !focus.visibleIds.has(id),
+    )
+    if (firstNewIndex < 0) return
+
+    const target = patientListRef.current?.children
+      .item(firstNewIndex)
+      ?.querySelector('button')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [data, patients])
+
+  useEffect(() => {
+    const target = paginationRef.current
+    if (
+      !target ||
+      !canLoadMore ||
+      isError ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect()
+          loadNextPage()
+        }
+      },
+      { rootMargin: '0px 0px 200px 0px' },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [canLoadMore, data, isError, loadNextPage])
 
   useEffect(() => {
     const syncChanges = (event: StorageEvent) => {
@@ -167,7 +267,7 @@ export const PatientsPage = () => {
               </PatientList>
             </>
           )}
-          {isError && (
+          {isError && !isFetchNextPageError && (
             <QueryState>
               <div role="alert">
                 <h3>Unable to load patients</h3>
@@ -187,7 +287,7 @@ export const PatientsPage = () => {
             </QueryState>
           )}
           {patients.length > 0 && (
-            <PatientList aria-label="Patients">
+            <PatientList ref={patientListRef} aria-label="Patients">
               {patients.map((patient) => (
                 <li key={patient.id}>
                   <PatientCard
@@ -200,6 +300,37 @@ export const PatientsPage = () => {
                 </li>
               ))}
             </PatientList>
+          )}
+          {data && patients.length > 0 && (
+            <Pagination ref={paginationRef}>
+              <p role="status">
+                {isNextPagePaused
+                  ? 'Waiting for a connection to load more patients.'
+                  : isFetchingNextPage
+                    ? 'Loading more patients…'
+                    : !hasNextPage && 'All patients loaded.'}
+              </p>
+              {isFetchNextPageError && fetchStatus === 'idle' && (
+                <p role="alert">Unable to load more patients.</p>
+              )}
+              <Button
+                variant="secondary"
+                aria-disabled={!canLoadMore}
+                className={hasNextPage ? undefined : 'pagination-complete'}
+                tabIndex={hasNextPage ? undefined : -1}
+                onClick={(event) => {
+                  if (!canLoadMore) return
+
+                  loadNextPage({
+                    button: event.currentTarget,
+                    pageCount: data.pages.length,
+                    visibleIds: new Set(patients.map((patient) => patient.id)),
+                  })
+                }}
+              >
+                {isFetchNextPageError ? 'Retry loading more' : 'Load more'}
+              </Button>
+            </Pagination>
           )}
         </Directory>
       </Page>
