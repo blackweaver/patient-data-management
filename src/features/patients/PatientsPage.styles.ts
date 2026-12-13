@@ -1,5 +1,4 @@
 import styled from 'styled-components'
-import { Button } from '../../components/Button'
 
 // At 48rem, the page gains more breathing room.
 export const SkipLink = styled.a`
@@ -83,8 +82,24 @@ export const Subtitle = styled.p`
   grid-column: 1;
 `
 
-export const ButtonNewPatient = styled(Button)`
-  justify-self: end;
+export const PageActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+
+  @media (min-width: 48rem) {
+    justify-content: flex-end;
+    justify-self: end;
+  }
+`
+
+export const StorageWarning = styled.p`
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-danger);
 `
 
 export const Directory = styled.section`

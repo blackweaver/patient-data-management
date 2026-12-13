@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import brandLogo from '../../assets/patient-management-logo.webp'
 import { Button } from '../../components/Button'
 import { PatientCard } from './PatientCard'
@@ -8,25 +8,34 @@ import type { PatientFormValues } from './patient.schema'
 import {
   Brand,
   BrandMark,
-  ButtonNewPatient,
   Directory,
   DirectoryHeading,
   Header,
   HeaderContent,
   Page,
+  PageActions,
   PageIntro,
   PatientList,
   QueryState,
   RecordCount,
   SkipLink,
+  StorageWarning,
   Subtitle,
   Title,
 } from './PatientsPage.styles'
+import { patientChangesStorageKey } from './patients.storage'
 import { mergePatients, usePatientsStore } from './patients.store'
 import { usePatientsQuery } from './usePatientsQuery'
 
 type PatientDialogSelection =
   { mode: 'create' } | { mode: 'record' | 'edit'; patientId: string }
+
+const storageWarnings = {
+  read: 'Saved local changes could not be loaded. You can continue using the directory.',
+  write: 'Local changes are only in memory and may be lost when you reload.',
+  reset:
+    'Local changes were cleared for this session. Previously saved changes may return when you reload.',
+}
 
 export const PatientsPage = () => {
   const { data, isPending, isError, isFetching, refetch } = usePatientsQuery()
@@ -34,7 +43,12 @@ export const PatientsPage = () => {
   const edits = usePatientsStore((state) => state.edits)
   const addPatient = usePatientsStore((state) => state.addPatient)
   const editPatient = usePatientsStore((state) => state.editPatient)
-  const patients = mergePatients(data?.pages.flat() ?? [], additions, edits)
+  const resetLocalChanges = usePatientsStore((state) => state.resetLocalChanges)
+  const storageIssue = usePatientsStore((state) => state.storageIssue)
+  const patients = useMemo(
+    () => mergePatients(data?.pages.flat() ?? [], additions, edits),
+    [data, additions, edits],
+  )
   const [selection, setSelection] = useState<PatientDialogSelection | null>(
     null,
   )
@@ -43,6 +57,18 @@ export const PatientsPage = () => {
   const selectedId =
     selection && 'patientId' in selection ? selection.patientId : null
   const selectedPatient = patients.find((patient) => patient.id === selectedId)
+
+  useEffect(() => {
+    const syncChanges = (event: StorageEvent) => {
+      if (event.key === patientChangesStorageKey || event.key === null) {
+        void usePatientsStore.persist.rehydrate()
+      }
+    }
+
+    window.addEventListener('storage', syncChanges)
+    void usePatientsStore.persist.rehydrate()
+    return () => window.removeEventListener('storage', syncChanges)
+  }, [])
 
   // A missing record should stay closed if it returns. An editor keeps its draft.
   if (data && selection?.mode === 'record' && !selectedPatient) {
@@ -54,11 +80,9 @@ export const PatientsPage = () => {
     changes?: Partial<PatientFormValues>,
   ) => {
     if (selection?.mode === 'create') {
-      addPatient(values)
+      void addPatient(values)
     } else if (selection?.mode === 'edit' && selectedPatient && changes) {
-      if (Object.keys(changes).length > 0) {
-        editPatient(selectedPatient.id, { ...selectedPatient, ...changes })
-      }
+      void editPatient(selectedPatient.id, changes)
     } else {
       return
     }
@@ -86,16 +110,33 @@ export const PatientsPage = () => {
           <Subtitle>
             A little clarity. A better overview of every patient.
           </Subtitle>
-          <ButtonNewPatient
-            aria-haspopup="dialog"
-            onClick={(event) => {
-              dialogTriggerRef.current = event.currentTarget
-              setSelection({ mode: 'create' })
-            }}
-          >
-            New patient
-          </ButtonNewPatient>
+          <PageActions>
+            <Button
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                dialogTriggerRef.current = event.currentTarget
+                setSelection({ mode: 'create' })
+              }}
+            >
+              New patient
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (window.confirm('Remove all local additions and edits?')) {
+                  void resetLocalChanges()
+                }
+              }}
+            >
+              Reset local changes
+            </Button>
+          </PageActions>
         </PageIntro>
+        {storageIssue && (
+          <StorageWarning role="alert">
+            {storageWarnings[storageIssue.operation]}
+          </StorageWarning>
+        )}
         <Directory
           ref={directoryRef}
           id="patient-directory"
