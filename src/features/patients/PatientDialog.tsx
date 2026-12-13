@@ -4,7 +4,7 @@ import { Button } from '../../components/Button'
 import { Modal } from '../../components/Modal'
 import type { Patient, PatientFormValues } from './patient.schema'
 import { PatientDetails } from './PatientDetails'
-import { RecordActions, RecordSummary } from './PatientDialog.styles'
+import { DialogBody } from './PatientDialog.styles'
 import { PatientForm } from './PatientForm'
 
 type PatientDialogProps = {
@@ -49,51 +49,59 @@ export const PatientDialog = ({
     onClose()
   }
 
+  const handleOpenChange = (open: boolean) => {
+    if (!open) requestClose()
+  }
+
+  const handleEdit = () => {
+    if (patient) onEdit(patient.id)
+  }
+
   return (
     <Modal
       open={showForm || Boolean(patient)}
-      onOpenChange={(open) => {
-        if (!open) requestClose()
-      }}
+      onOpenChange={handleOpenChange}
       title={title}
       description={
         showForm
-          ? 'Save patient information in this session.'
+          ? 'Save patient information locally in this browser.'
           : 'Patient record details.'
       }
       returnFocusRef={returnFocusRef}
       fallbackFocusRef={fallbackFocusRef}
     >
-      {showForm ? (
-        <>
-          <div role="status">
-            {isPatientMissing &&
-              'This patient is temporarily unavailable. You can save when the record returns.'}
-          </div>
-          <PatientForm
-            patientId={patientId ?? undefined}
-            initialValues={patient}
-            autoFocusName
-            saveDisabled={isPatientMissing}
-            onDirtyChange={setIsDirty}
-            onSave={onSave}
-            onCancel={requestClose}
-          />
-        </>
-      ) : (
-        patient && (
+      <DialogBody>
+        {showForm ? (
           <>
-            <RecordSummary>
-              <p>Patient ID: {patient.id}</p>
-              <p>{patient.description || 'No description available.'}</p>
-            </RecordSummary>
-            <PatientDetails patient={patient} />
-            <RecordActions>
-              <Button onClick={() => onEdit(patient.id)}>Edit</Button>
-            </RecordActions>
+            <p role="status" className="editor-status">
+              {isPatientMissing &&
+                'This patient is temporarily unavailable. You can save when the record returns.'}
+            </p>
+            <PatientForm
+              patientId={patientId ?? undefined}
+              initialValues={patient}
+              autoFocusName
+              saveDisabled={isPatientMissing}
+              onDirtyChange={setIsDirty}
+              onSave={onSave}
+              onCancel={requestClose}
+            />
           </>
-        )
-      )}
+        ) : (
+          patient && (
+            <>
+              <div className="record-summary">
+                <p>Patient ID: {patient.id}</p>
+                <p>{patient.description || 'No description available.'}</p>
+              </div>
+              <PatientDetails patient={patient} />
+              <div className="record-actions">
+                <Button onClick={handleEdit}>Edit</Button>
+              </div>
+            </>
+          )
+        )}
+      </DialogBody>
     </Modal>
   )
 }

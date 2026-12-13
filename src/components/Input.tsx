@@ -1,12 +1,18 @@
 import { useId } from 'react'
 import type { ComponentPropsWithRef } from 'react'
-import { Field, FieldLabel, FieldMessage, StyledInput } from './Input.styles'
+import { Field } from './Input.styles'
 
-type InputProps = ComponentPropsWithRef<'input'> & {
+type NativeInputProps = ComponentPropsWithRef<'input'>
+type NativeTextareaProps = ComponentPropsWithRef<'textarea'>
+type TextareaProps = NativeTextareaProps & { rows: number } & Partial<
+    Record<Exclude<keyof NativeInputProps, keyof NativeTextareaProps>, never>
+  >
+
+type InputProps = {
   label: string
   hint?: string
   error?: string
-}
+} & ((NativeInputProps & { rows?: never }) | TextareaProps)
 
 export const Input = ({
   label,
@@ -25,20 +31,29 @@ export const Input = ({
     .filter(Boolean)
     .join(' ')
 
+  const fieldAttributes = {
+    id: inputId,
+    'aria-describedby': descriptionIds || undefined,
+    'aria-invalid': error ? true : invalid,
+  }
+
   return (
     <Field>
-      <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-      <StyledInput
-        {...props}
-        id={inputId}
-        aria-describedby={descriptionIds || undefined}
-        aria-invalid={error ? true : invalid}
-      />
-      {hint && <FieldMessage id={hintId}>{hint}</FieldMessage>}
+      <label htmlFor={inputId}>{label}</label>
+      {typeof props.rows === 'number' ? (
+        <textarea {...props} {...fieldAttributes} />
+      ) : (
+        <input {...props} {...fieldAttributes} />
+      )}
+      {hint && (
+        <p className="field-message" id={hintId}>
+          {hint}
+        </p>
+      )}
       {error && (
-        <FieldMessage id={errorId} $error>
+        <p className="field-message field-error" id={errorId}>
           {error}
-        </FieldMessage>
+        </p>
       )}
     </Field>
   )

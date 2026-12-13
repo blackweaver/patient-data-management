@@ -1,17 +1,16 @@
-import { Card, CardHeader, Identity } from './PatientCard.styles'
-import { SkeletonAvatar, SkeletonLine } from './PatientCardSkeleton.styles'
+import { Skeleton } from './PatientCardSkeleton.styles'
 
 export const PatientCardSkeleton = () => (
-  <Card aria-hidden="true">
-    <CardHeader>
-      <SkeletonAvatar />
-      <Identity>
-        <SkeletonLine />
-        <SkeletonLine $short />
-      </Identity>
-    </CardHeader>
-    <SkeletonLine />
-    <SkeletonLine />
-    <SkeletonLine $short />
-  </Card>
+  <Skeleton aria-hidden="true">
+    <div className="card-header">
+      <span className="avatar" />
+      <div className="identity">
+        <div className="line" />
+        <div className="line line-short" />
+      </div>
+    </div>
+    <div className="line" />
+    <div className="line" />
+    <div className="line line-short" />
+  </Skeleton>
 )

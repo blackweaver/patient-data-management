@@ -1,50 +1,57 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import styled from 'styled-components'
+import styled, { keyframes } from 'styled-components'
+
+const enter = keyframes`
+  from { opacity: 0; }
+  to { opacity: 1; }
+`
 
 export const ModalOverlay = styled(Dialog.Overlay)`
   position: fixed;
   inset: 0;
-  z-index: 1;
-  background: color-mix(in srgb, var(--color-text) 45%, transparent);
-`
-
-export const ModalContent = styled(Dialog.Content)`
-  position: fixed;
-  top: 50%;
-  left: 50%;
   z-index: 2;
-  transform: translate(-50%, -50%);
-  box-sizing: border-box;
-  width: calc(100% - var(--space-8));
-  max-width: 36rem;
-  max-height: calc(100dvh - var(--space-8));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-6);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card);
-  color: var(--color-text);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  overflow-wrap: anywhere;
-`
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: clamp(var(--space-3), 4vw, var(--space-4));
+  background: color-mix(in srgb, var(--color-text) 45%, transparent);
 
-export const ModalHeader = styled.div`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-`
+  > .modal-content {
+    width: min(100%, 36rem);
+    min-width: 0;
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: var(--space-4);
+    padding: clamp(var(--space-4), 4vw, var(--space-6));
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-card);
+    color: var(--color-text);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    overflow-wrap: anywhere;
+  }
 
-export const ModalTitle = styled(Dialog.Title)`
-  flex: 1;
-  min-width: 0;
-  font-size: var(--font-size-heading);
-`
+  > .modal-content[data-state='open'] {
+    animation: ${enter} var(--duration-fast) ease-out;
+  }
 
-export const ModalDescription = styled(Dialog.Description)`
-  margin-top: var(--space-2);
-  margin-bottom: var(--space-6);
-  color: var(--color-text-muted);
+  .modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .modal-title {
+    flex: 1 1 8rem;
+    font-size: var(--font-size-heading);
+  }
+
+  .modal-description {
+    margin-top: var(--space-2);
+    margin-bottom: var(--space-6);
+    color: var(--color-text-muted);
+  }
 `

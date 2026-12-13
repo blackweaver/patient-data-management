@@ -8,7 +8,13 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
 export const Button = ({
   type = 'button',
   variant = 'primary',
+  className,
   ...props
 }: ButtonProps) => {
-  return <StyledButton {...props} type={type} $variant={variant} />
+  const buttonClass =
+    variant === 'secondary'
+      ? ['button-secondary', className].filter(Boolean).join(' ')
+      : className
+
+  return <StyledButton {...props} type={type} className={buttonClass} />
 }

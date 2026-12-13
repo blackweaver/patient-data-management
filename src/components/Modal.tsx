@@ -1,13 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import type { ReactNode, RefObject } from 'react'
 import { Button } from './Button'
-import {
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalOverlay,
-  ModalTitle,
-} from './Modal.styles'
+import { ModalOverlay } from './Modal.styles'
 
 type ModalProps = {
   open: boolean
@@ -27,31 +21,39 @@ export const Modal = ({
   returnFocusRef,
   fallbackFocusRef,
   children,
-}: ModalProps) => (
-  <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <ModalOverlay />
-      <ModalContent
-        onCloseAutoFocus={(event) => {
-          // A shared modal can be opened by any card, outside Dialog.Trigger.
-          const target = returnFocusRef.current?.isConnected
-            ? returnFocusRef.current
-            : fallbackFocusRef?.current
-          if (target?.isConnected) {
-            event.preventDefault()
-            target.focus()
-          }
-        }}
-      >
-        <ModalHeader>
-          <ModalTitle>{title}</ModalTitle>
-          <Dialog.Close asChild>
-            <Button variant="secondary">Close</Button>
-          </Dialog.Close>
-        </ModalHeader>
-        <ModalDescription>{description}</ModalDescription>
-        {children}
-      </ModalContent>
-    </Dialog.Portal>
-  </Dialog.Root>
-)
+}: ModalProps) => {
+  const handleCloseAutoFocus = (event: Event) => {
+    // A shared modal can be opened by any card, outside Dialog.Trigger.
+    const target = returnFocusRef.current?.isConnected
+      ? returnFocusRef.current
+      : fallbackFocusRef?.current
+    if (target?.isConnected) {
+      event.preventDefault()
+      target.focus()
+    }
+  }
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <ModalOverlay>
+          <Dialog.Content
+            className="modal-content"
+            onCloseAutoFocus={handleCloseAutoFocus}
+          >
+            <header className="modal-header">
+              <Dialog.Title className="modal-title">{title}</Dialog.Title>
+              <Dialog.Close asChild>
+                <Button variant="secondary">Close</Button>
+              </Dialog.Close>
+            </header>
+            <Dialog.Description className="modal-description">
+              {description}
+            </Dialog.Description>
+            {children}
+          </Dialog.Content>
+        </ModalOverlay>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}

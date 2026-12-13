@@ -1,18 +1,24 @@
 import styled from 'styled-components'
-import { Avatar } from './PatientCard.styles'
+import { Card } from './PatientCard.styles'
 
-export const SkeletonAvatar = styled(Avatar)`
-  background: var(--color-disabled-bg);
-`
+export const Skeleton = styled(Card)`
+  .avatar,
+  .line {
+    background: var(--color-disabled-bg);
+  }
 
-export const SkeletonLine = styled.div<{ $short?: boolean }>`
-  width: ${({ $short }) => ($short ? '60%' : '100%')};
-  min-width: var(--space-8);
-  height: var(--font-size-body);
-  border-radius: var(--radius-control);
-  background: var(--color-disabled-bg);
+  .line {
+    width: 100%;
+    min-width: var(--space-8);
+    height: var(--font-size-body);
+    border-radius: var(--radius-control);
+  }
 
-  & + & {
+  .line-short {
+    width: 60%;
+  }
+
+  .identity .line + .line {
     margin-top: var(--space-2);
   }
 `

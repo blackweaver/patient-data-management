@@ -1,8 +1,6 @@
 import styled from 'styled-components'
 
-export const StyledButton = styled.button<{
-  $variant: 'primary' | 'secondary'
-}>`
+export const StyledButton = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -12,12 +10,8 @@ export const StyledButton = styled.button<{
   padding: var(--space-2) var(--space-4);
   border: var(--border-width) solid var(--color-primary);
   border-radius: var(--radius-control);
-  color: ${({ $variant }) =>
-    $variant === 'primary'
-      ? 'var(--color-on-primary)'
-      : 'var(--color-primary)'};
-  background: ${({ $variant }) =>
-    $variant === 'primary' ? 'var(--color-primary)' : 'var(--color-surface)'};
+  color: var(--button-text, var(--color-on-primary));
+  background: var(--button-background, var(--color-primary));
   font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -25,26 +19,24 @@ export const StyledButton = styled.button<{
     background-color var(--duration-fast),
     border-color var(--duration-fast);
 
-  &:hover:not(:disabled) {
-    background: ${({ $variant }) =>
-      $variant === 'primary'
-        ? 'var(--color-primary-hover)'
-        : 'var(--color-primary-soft)'};
+  &.button-secondary {
+    --button-text: var(--color-primary);
+    --button-background: var(--color-surface);
+    --button-hover-background: var(--color-primary-soft);
+  }
+
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--button-hover-background, var(--color-primary-hover));
     border-color: var(--color-primary-hover);
   }
 
-  &:active:not(:disabled) {
+  &:active:not(:disabled, [aria-disabled='true']) {
     color: var(--color-on-primary);
     background: var(--color-primary-active);
     border-color: var(--color-primary-active);
   }
 
-  &:focus-visible {
-    outline: var(--focus-width) solid var(--color-primary);
-    outline-offset: var(--focus-offset);
-  }
-
-  &:disabled {
+  &:is(:disabled, [aria-disabled='true']) {
     color: var(--color-disabled-text);
     background: var(--color-disabled-bg);
     border-color: var(--color-border);
