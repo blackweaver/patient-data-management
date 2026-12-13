@@ -30,6 +30,23 @@ export const patientSchema = z.object({
 
 export type Patient = z.infer<typeof patientSchema>
 
+const optionalFormUrlSchema = z
+  .string()
+  .trim()
+  .refine((value) => value === '' || httpUrlSchema.safeParse(value).success, {
+    error: 'Enter a valid HTTP or HTTPS URL.',
+  })
+  .transform((value) => value || null)
+
+export const patientFormSchema = z.object({
+  name: z.string().trim().min(1, { error: 'Enter a patient name.' }),
+  description: z.string().trim(),
+  avatar: optionalFormUrlSchema,
+  website: optionalFormUrlSchema,
+})
+
+export type PatientFormValues = z.output<typeof patientFormSchema>
+
 export const patientsResponseSchema = z
   .array(patientSchema)
   .superRefine((patients, context) => {
